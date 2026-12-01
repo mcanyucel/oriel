@@ -1,0 +1,11 @@
+# Personal config (device serial, IP, app list). Template: config/profiles.example.json
+config/profiles.json
+
+# Script logs
+logs/
+
+# Future .NET build output
+bin/
+obj/
+*.user
+.vs/

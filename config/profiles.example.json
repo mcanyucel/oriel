@@ -1,0 +1,30 @@
+{
+  "device": {
+    "name": "My phone",
+    "serial": "R5CW000XXXX",
+    "ip": "192.168.1.50",
+    "port": 5555,
+    "autoTcpip": true
+  },
+  "defaults": {
+    "display": "720x1000/240",
+    "audio": false,
+    "forceRestart": false,
+    "extraArgs": []
+  },
+  "apps": [
+    {
+      "id": "wikipedia",
+      "name": "Wikipedia",
+      "package": "org.wikipedia"
+    },
+    {
+      "id": "mail",
+      "name": "Mail",
+      "package": "eu.faircode.email",
+      "display": "1000x1000/240",
+      "window": { "x": 100, "y": 40 },
+      "extraArgs": ["--display-ime-policy=local"]
+    }
+  ]
+}
