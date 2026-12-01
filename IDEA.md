@@ -44,6 +44,15 @@ Second difference: **connecting should need no thought.** Discovery and reconnec
     (~10% of the phone), and most of it is the cost of keeping the phone awake, not the video stream. Battery
     readings were too noisy to compare (−300…−610 mA open, −450 mA closed). Unrelated: the Phone Link companion
     (`com.microsoft.appmanager`) used 77–93% of a core the whole time.
+  - **Gaming** (Doomsday: Last Survivors, Unity, 1600x900/320 landscape, default H.264 8 Mbit/s, 4 min of play):
+    the stream ran at a steady 30 FPS, which looks like the game's own cap. The user found it smooth with no
+    noticeable lag. PC: scrcpy 0.2–0.3% CPU (hardware decode), 10–18 Mbit/s on the network. Phone: no throttling,
+    CPU ~50 °C, GPU 54–69 °C, battery draw 1.0–1.9 A, but the surface was still warming (32.7 → 38.5 °C, ~1 °C/min
+    at the end), so long sessions need a longer test.
+    With the game's 60 FPS setting on: 57–61 FPS (brief dips to ~50), "much smoother" according to the user. Game CPU
+    80–144% of a core, light throttling (level 1) throughout. The phone started warm, and its surface levelled off at ~41.8 °C.
+    The network sat flat at the 8 Mbit/s default, so at 60 FPS the stream is bitrate-limited. Gaming profiles may want
+    `--video-bit-rate=16M` and/or H.265. The PC stayed under 1% CPU.
   - Reconnect test (left Wi-Fi range for 6 min): adb noticed the drop after ~20 s and removed the device after ~45 s.
     mDNS kept stale entries for ~2 min. On return, adb reconnected the wireless debugging connection by itself
     within 10 s, on a **new port**. Port 5555 was still being announced but needed an explicit `adb connect`.
