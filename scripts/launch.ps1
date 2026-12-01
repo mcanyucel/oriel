@@ -79,6 +79,7 @@ function Show-Usage {
         'launch.ps1 -Package <pkg> [-Name <title>] [-Display WxH/DPI]' = "Open any installed app once, using the config's defaults."
         'launch.ps1 -?'                                                = 'Full help.'
     })
+    $cfg = $null
     try {
         $cfg = Get-Config
         Write-Host 'Configured apps:'
@@ -90,6 +91,12 @@ function Show-Usage {
         Write-Host "(No apps listed: $($_.Exception.Message))" -ForegroundColor Yellow
         Write-Host ''
     }
+    $firstId = if ($cfg -and $cfg.apps) { @($cfg.apps)[0].id } else { 'eksicep' }
+    Write-Host 'Examples:'
+    Write-Host "  launch.ps1 $firstId"
+    Write-Host '  launch.ps1 -Package org.wikipedia'
+    Write-Host '  launch.ps1 -Package org.wikipedia -Name Wikipedia -Display 1000x1000/240'
+    Write-Host ''
     Write-Host 'Find package names with: list-apps.ps1 <filter>'
 }
 

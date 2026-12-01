@@ -22,6 +22,7 @@ if (-not ($Filter -or $All)) {
         'list-apps.ps1 -?'       = 'Full help.'
     })
     Write-Host 'Note: apps Samsung has put to sleep may be missing; try: adb shell pm list packages <name>'
+    Write-Host 'Open a found app once with: launch.ps1 -Package <package>'
     exit 0
 }
 
