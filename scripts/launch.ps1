@@ -4,17 +4,30 @@
     Opens one phone app in its own PC window (scrcpy virtual display).
 .EXAMPLE
     .\launch.ps1 eksicep
+.EXAMPLE
+    .\launch.ps1 -Package org.wikipedia -Display 1000x1000/240
 .PARAMETER App
     The "id" of an app in config\profiles.json.
+.PARAMETER Package
+    One-off launch of any installed app by package name, without a config entry.
+    Uses the config's "defaults"; find packages with list-apps.ps1.
+.PARAMETER Name
+    Window title for -Package (default: the package name).
+.PARAMETER Display
+    Virtual display size/DPI for -Package, e.g. 1000x1000/240 (default: the config's defaults).
 .PARAMETER Gui
     Show errors in a message box (used by the Start menu shortcuts, which have no console).
 .PARAMETER ReconnectMinutes
     After the connection drops mid-session (phone left Wi-Fi range, etc.), keep trying to
     reconnect and reopen the window for this long before giving up.
 #>
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName = 'App')]
 param(
-    [Parameter(Mandatory, Position = 0)][string]$App,
+    [Parameter(Mandatory, Position = 0, ParameterSetName = 'App')][string]$App,
+    [Parameter(Mandatory, ParameterSetName = 'Package')]
+    [ValidatePattern('^[A-Za-z][\w]*(\.[A-Za-z_][\w]*)+$')][string]$Package,
+    [Parameter(ParameterSetName = 'Package')][string]$Name,
+    [Parameter(ParameterSetName = 'Package')][string]$Display,
     [switch]$Gui,
     [int]$ReconnectMinutes = 15
 )
@@ -62,7 +75,14 @@ function Get-ScrcpyArgs {
 
 try {
     $config = Get-Config
-    $appProfile = Find-App $config $App
+    if ($PSCmdlet.ParameterSetName -eq 'Package') {
+        # Ad-hoc profile; everything else comes from "defaults".
+        $appProfile = [pscustomobject]@{ id = $Package; name = $(if ($Name) { $Name } else { $Package }); package = $Package }
+        if ($Display) { $appProfile | Add-Member -NotePropertyName display -NotePropertyValue $Display }
+    }
+    else {
+        $appProfile = Find-App $config $App
+    }
     Initialize-Tools $config
     $sessionLog = Join-Path $script:LogDir "$($appProfile.id).log"
     # scrcpy prints UTF-8 (app names like "ekşicep"); without this the log gets mojibake.

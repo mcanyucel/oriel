@@ -27,6 +27,7 @@ Open individual Android apps from your phone in their own sharp PC windows, usin
 | Script | What it does |
 |---|---|
 | `launch.ps1 <id> [-ReconnectMinutes 15]` | Connects if needed and opens the app in its own window. If the connection drops mid-session (e.g. you walk away with the phone), keeps reconnecting and reopens the window when the phone is back. |
+| `launch.ps1 -Package <pkg> [-Name <title>] [-Display WxH/DPI]` | One-off launch of any installed app without a config entry. Uses the config's `defaults`. |
 | `connect.ps1 [-Reset]` | Connects and shows which adb connection is used. `-Reset` drops all wireless connections first. |
 | `status.ps1 [-Watch]` | Throttling status, temperatures (thermal HAL) and battery. `-Watch` polls every 10 s. |
 | `list-apps.ps1 [filter]` | Installed apps with display names and packages. |
