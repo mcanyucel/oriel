@@ -35,6 +35,13 @@ Second difference: **connecting should need no thought.** Discovery and reconnec
     raising `screen_off_timeout` doesn't help because the lock screen has its own few-second timeout. What works:
     `KEYCODE_WAKEUP` before launch, plus `--keep-active --turn-screen-off`. The app must own this
     (wake on launch, sleep again after the last session if the phone is still locked) and explain the power-button case.
+  - **Load** (Apple Music playing, one 450x900/150 window; % of one phone core, 800% = all 8 cores):
+    PC side ~0% CPU, 63 MB RAM, near-zero network for a static screen. With the window open vs. closed (phone asleep):
+    systemui 28→2, surfaceflinger 14→0, media.hwcodec 17→0, Samsung camera provider 16→0 (probably face
+    unlock on the "awake" lock screen; unverified), scrcpy server 6→0, Apple Music 16→10. That's roughly 85% of one core
+    (~10% of the phone), and most of it is the cost of keeping the phone awake, not the video stream. Battery
+    readings were too noisy to compare (−300…−610 mA open, −450 mA closed). Unrelated: the Phone Link companion
+    (`com.microsoft.appmanager`) used 77–93% of a core the whole time.
   - Reconnect test (left Wi-Fi range for 6 min): adb noticed the drop after ~20 s and removed the device after ~45 s.
     mDNS kept stale entries for ~2 min. On return, adb reconnected the wireless debugging connection by itself
     within 10 s, on a **new port**. Port 5555 was still being announced but needed an explicit `adb connect`.
@@ -81,6 +88,15 @@ Wireless adb drops even in Android Studio, and "remove device and re-add" someti
 - Tested on the S23 Ultra (2026-12-01): after `adb tcpip 5555`, the phone **also advertises `_adb._tcp` at `<ip>:5555` over mDNS**, and the TLS connection stays up. So the IP can be found over mDNS too, and the DHCP reservation is just a backup.
 - adb then lists **the same phone twice** (the TLS entry and `ip:5555`). The launcher must merge them by the hardware serial (`getprop ro.serialno`) and always pass `-s`. Plain `scrcpy` fails with "more than one device".
 - scrcpy's own `--tcpip=<ip>:5555` connects (and reconnects) before starting. Handy for the Phase 0 shortcuts.
+
+## Per-app power mode (from Phase 0)
+
+- **Always on** (`--keep-active --turn-screen-off`): always live, but costs ~10% phone CPU because the invisible lock screen keeps drawing. For reading apps.
+- **Wake on demand** (no `--keep-active`): the phone sleeps a few seconds after the last input and the window goes black. Free when idle. For remote-control apps like Apple Music.
+  - Verified 2026-12-01 (Apple Music): after a wake with no input, the phone slept again in ~8 s (lock screen timeout). While scrolling and clicking in the window it stayed awake (32 s test), then slept a few seconds after the input stopped. **Input in the window counts as user activity.**
+  - The launcher polls the phone's power state (it already polls for the thermal badge) and shows a **"Phone asleep — click to wake" overlay** on top of the black window. It's a small borderless window owned by the launcher that follows the scrcpy window's position and size.
+  - Clicking it sends `KEYCODE_WAKEUP`, which never toggles, unlike scrcpy's Alt+P (a power-button press that also puts the phone to sleep if it's awake). Right-click is unusable for waking: scrcpy sends Back, which closes the app on the virtual display.
+  - scrcpy's own window can't be drawn into without forking scrcpy. Its title *can* be changed from outside (`SetWindowText`), a cheap Phase 0 stand-in.
 
 ## Later
 

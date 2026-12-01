@@ -1,16 +1,29 @@
-#Requires -Version 7
 <#
 .SYNOPSIS
     Connects to the phone (fixed port first, then mDNS, then wireless debugging -> switch to fixed port)
     and prints which connection is used. Run it after a phone reboot or when things look stuck.
+    Without arguments it only prints usage.
+.PARAMETER Connect
+    Connect (does nothing if already connected and the phone answers).
 .PARAMETER Reset
-    Disconnect every wireless adb connection first. Does not restart the adb server
+    Disconnect every wireless adb connection first, then connect. Does not restart the adb server
     (that would also drop Android Studio's devices); use 'adb kill-server' yourself if needed.
+    Open app windows drop and reconnect.
 #>
+#Requires -Version 7
 [CmdletBinding()]
-param([switch]$Reset, [switch]$Gui)
+param([switch]$Connect, [switch]$Reset, [switch]$Gui)
 
 . "$PSScriptRoot\Common.ps1"
+
+if (-not ($Connect -or $Reset)) {
+    Write-Usage 'Connects to the phone and shows which adb connection is used.' ([ordered]@{
+        'connect.ps1 -Connect' = 'Connect if needed (safe to repeat).'
+        'connect.ps1 -Reset'   = 'Drop all wireless adb connections first, then connect. Open app windows reconnect.'
+        'connect.ps1 -?'       = 'Full help.'
+    })
+    exit 0
+}
 
 try {
     $config = Get-Config

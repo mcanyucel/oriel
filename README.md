@@ -18,8 +18,8 @@ Open individual Android apps from your phone in their own sharp PC windows, usin
    - `device.serial`: `adb shell getprop ro.serialno`
    - `device.ip`: the phone's Wi-Fi IP (best: give it a DHCP reservation on the router)
    - `apps`: one entry per app. Find packages with `scripts\list-apps.ps1 <filter>`
-2. `scripts\connect.ps1`: checks the connection.
-3. `scripts\install-shortcuts.ps1`: creates Start menu > **Phone Apps** (pin them to the taskbar from there).
+2. `scripts\connect.ps1 -Connect`: checks the connection.
+3. `scripts\install-shortcuts.ps1 -Install`: creates Start menu > **Phone Apps** (pin them to the taskbar from there).
    Re-run it after editing the config.
 
 ## Scripts
@@ -28,10 +28,13 @@ Open individual Android apps from your phone in their own sharp PC windows, usin
 |---|---|
 | `launch.ps1 <id> [-ReconnectMinutes 15]` | Connects if needed and opens the app in its own window. If the connection drops mid-session (e.g. you walk away with the phone), keeps reconnecting and reopens the window when the phone is back. |
 | `launch.ps1 -Package <pkg> [-Name <title>] [-Display WxH/DPI]` | One-off launch of any installed app without a config entry. Uses the config's `defaults`. |
-| `connect.ps1 [-Reset]` | Connects and shows which adb connection is used. `-Reset` drops all wireless connections first. |
-| `status.ps1 [-Watch]` | Throttling status, temperatures (thermal HAL) and battery. `-Watch` polls every 10 s. |
-| `list-apps.ps1 [filter]` | Installed apps with display names and packages. |
-| `install-shortcuts.ps1 [-Desktop] [-Remove]` | Creates or removes the shortcuts. |
+| `connect.ps1 -Connect` / `-Reset` | Connects and shows which adb connection is used. `-Reset` drops all wireless connections first. |
+| `status.ps1 -Once` / `-Watch [-Interval <sec>]` | Throttling status, temperatures (thermal HAL) and battery. `-Watch` polls every 10 s. |
+| `list-apps.ps1 <filter>` / `-All` | Installed apps with display names and packages. |
+| `install-shortcuts.ps1 -Install [-Desktop]` / `-Remove` | Creates or removes the shortcuts. |
+
+Run any script **without arguments** to see its options. `launch.ps1` also lists the configured apps. `-?` shows
+the full help.
 
 Logs: `logs/launcher.log` (connection steps) and `logs/<app-id>.log` (scrcpy output per app).
 
@@ -55,7 +58,7 @@ App settings override `defaults`.
 | `audio` | (omits `--no-audio`) | `false`, so audio stays on the phone |
 | `forceRestart` | `--start-app=+pkg` | `false` |
 | `turnScreenOff` | `--turn-screen-off` | `true`: the phone's own screen goes dark but the phone stays awake |
-| `keepActive` | `--keep-active` | `true`: simulated activity so the phone never times out mid-session |
+| `keepActive` | `--keep-active` | `true`: simulated activity so the phone never times out mid-session. `false` = wake on demand: the window goes black a few seconds after your last input; **Alt+P** wakes the phone (don't use right-click, it sends Back) |
 | `noSystemDecorations` | `--no-vd-system-decorations` | `false` |
 | `alwaysOnTop` | `--always-on-top` | `false` |
 | `imePolicy` | `--display-ime-policy=` | unset (`local` shows the keyboard in the window, `hide` hides it) |

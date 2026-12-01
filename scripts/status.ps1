@@ -1,15 +1,25 @@
-#Requires -Version 7
 <#
 .SYNOPSIS
     Shows phone temperatures (thermal HAL), throttling status and battery.
+    Without arguments it only prints usage.
 .EXAMPLE
-    .\status.ps1             # one reading
+    .\status.ps1 -Once       # one reading
     .\status.ps1 -Watch      # one line every 10 s until Ctrl+C
 #>
+#Requires -Version 7
 [CmdletBinding()]
-param([switch]$Watch, [int]$Interval = 10)
+param([switch]$Once, [switch]$Watch, [int]$Interval = 10)
 
 . "$PSScriptRoot\Common.ps1"
+
+if (-not ($Once -or $Watch)) {
+    Write-Usage 'Shows phone throttling status, temperatures and battery.' ([ordered]@{
+        'status.ps1 -Once'                      = 'One detailed reading.'
+        'status.ps1 -Watch [-Interval <sec>]'   = 'One line every 10 s (or <sec>) until Ctrl+C.'
+        'status.ps1 -?'                         = 'Full help.'
+    })
+    exit 0
+}
 
 $statusNames = 'none', 'light', 'moderate', 'severe', 'critical', 'emergency', 'shutdown'
 

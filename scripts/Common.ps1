@@ -21,6 +21,19 @@ function Write-Log {
     Write-Host $Message
 }
 
+# Prints a short usage screen. $Commands: ordered hashtable of 'command line' = 'what it does'.
+function Write-Usage {
+    param([Parameter(Mandatory)][string]$Summary, [Parameter(Mandatory)][System.Collections.Specialized.OrderedDictionary]$Commands)
+    Write-Host $Summary -ForegroundColor Cyan
+    Write-Host ''
+    Write-Host 'Usage:'
+    foreach ($k in $Commands.Keys) {
+        Write-Host "  $k"
+        Write-Host "      $($Commands[$k])" -ForegroundColor DarkGray
+    }
+    Write-Host ''
+}
+
 function Show-ErrorBox {
     param([Parameter(Mandatory)][string]$Message)
     Add-Type -AssemblyName System.Windows.Forms

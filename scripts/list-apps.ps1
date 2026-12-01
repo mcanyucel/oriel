@@ -1,14 +1,29 @@
-#Requires -Version 7
 <#
 .SYNOPSIS
-    Lists apps installed on the phone (display name + package), optionally filtered.
+    Lists apps installed on the phone (display name + package).
+    Without arguments it only prints usage.
+.PARAMETER Filter
+    Regex matched against the app name and package.
+.PARAMETER All
+    List every app.
 .EXAMPLE
     .\list-apps.ps1 wiki
 #>
+#Requires -Version 7
 [CmdletBinding()]
-param([Parameter(Position = 0)][string]$Filter)
+param([Parameter(Position = 0)][string]$Filter, [switch]$All)
 
 . "$PSScriptRoot\Common.ps1"
+
+if (-not ($Filter -or $All)) {
+    Write-Usage 'Lists apps installed on the phone with their package names.' ([ordered]@{
+        'list-apps.ps1 <filter>' = 'Apps whose name or package matches <filter> (regex), e.g. list-apps.ps1 music'
+        'list-apps.ps1 -All'     = 'Every app.'
+        'list-apps.ps1 -?'       = 'Full help.'
+    })
+    Write-Host 'Note: apps Samsung has put to sleep may be missing; try: adb shell pm list packages <name>'
+    exit 0
+}
 
 try {
     $config = Get-Config

@@ -1,18 +1,30 @@
-#Requires -Version 7
 <#
 .SYNOPSIS
     Creates Start menu shortcuts (folder "Phone Apps") for every app in config\profiles.json,
     plus "Phone - Connect" and "Phone - Status". Re-run after editing the config.
     App shortcuts run hidden (conhost --headless) and show errors in a message box.
+    Without arguments it only prints usage.
+.PARAMETER Install
+    Create (or recreate) the shortcuts.
 .PARAMETER Desktop
-    Also put the app shortcuts on the desktop.
+    With -Install: also put the app shortcuts on the desktop.
 .PARAMETER Remove
-    Remove the shortcuts instead.
+    Remove the shortcuts.
 #>
+#Requires -Version 7
 [CmdletBinding()]
-param([switch]$Desktop, [switch]$Remove)
+param([switch]$Install, [switch]$Desktop, [switch]$Remove)
 
 . "$PSScriptRoot\Common.ps1"
+
+if (-not ($Install -xor $Remove)) {
+    Write-Usage 'Manages the Start menu shortcuts (folder "Phone Apps") for the apps in config\profiles.json.' ([ordered]@{
+        'install-shortcuts.ps1 -Install [-Desktop]' = 'Create or recreate them (re-run after editing the config). -Desktop also puts app shortcuts on the desktop.'
+        'install-shortcuts.ps1 -Remove'             = 'Remove them.'
+        'install-shortcuts.ps1 -?'                  = 'Full help.'
+    })
+    exit 0
+}
 
 $folder = Join-Path ([Environment]::GetFolderPath('Programs')) 'Phone Apps'
 $desktopDir = [Environment]::GetFolderPath('Desktop')
@@ -61,6 +73,6 @@ foreach ($app in $config.apps) {
 }
 
 New-Shortcut (Join-Path $folder 'Phone - Connect.lnk') $pwsh `
-    "-NoProfile -ExecutionPolicy Bypass -NoExit -File `"$PSScriptRoot\connect.ps1`"" 'Connect to the phone'
+    "-NoProfile -ExecutionPolicy Bypass -NoExit -File `"$PSScriptRoot\connect.ps1`" -Connect" 'Connect to the phone'
 New-Shortcut (Join-Path $folder 'Phone - Status.lnk') $pwsh `
     "-NoProfile -ExecutionPolicy Bypass -NoExit -File `"$PSScriptRoot\status.ps1`" -Watch" 'Phone temperatures and battery'

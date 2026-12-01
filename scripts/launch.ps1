@@ -1,4 +1,3 @@
-#Requires -Version 7
 <#
 .SYNOPSIS
     Opens one phone app in its own PC window (scrcpy virtual display).
@@ -21,9 +20,10 @@
     After the connection drops mid-session (phone left Wi-Fi range, etc.), keep trying to
     reconnect and reopen the window for this long before giving up.
 #>
+#Requires -Version 7
 [CmdletBinding(DefaultParameterSetName = 'App')]
 param(
-    [Parameter(Mandatory, Position = 0, ParameterSetName = 'App')][string]$App,
+    [Parameter(Position = 0, ParameterSetName = 'App')][string]$App,
     [Parameter(Mandatory, ParameterSetName = 'Package')]
     [ValidatePattern('^[A-Za-z][\w]*(\.[A-Za-z_][\w]*)+$')][string]$Package,
     [Parameter(ParameterSetName = 'Package')][string]$Name,
@@ -71,6 +71,31 @@ function Get-ScrcpyArgs {
         if ($s -and $s.PSObject.Properties['extraArgs']) { foreach ($x in $s.extraArgs) { $a.Add([string]$x) } }
     }
     $a.ToArray()
+}
+
+function Show-Usage {
+    Write-Usage 'Opens one phone app in its own PC window.' ([ordered]@{
+        'launch.ps1 <app-id>'                                          = 'Open an app from config\profiles.json (list below).'
+        'launch.ps1 -Package <pkg> [-Name <title>] [-Display WxH/DPI]' = "Open any installed app once, using the config's defaults."
+        'launch.ps1 -?'                                                = 'Full help.'
+    })
+    try {
+        $cfg = Get-Config
+        Write-Host 'Configured apps:'
+        $cfg.apps | ForEach-Object {
+            [pscustomobject]@{ Id = $_.id; Name = (Get-Setting @($_) 'name' $_.id); Package = $_.package }
+        } | Format-Table -AutoSize | Out-String | Write-Host
+    }
+    catch {
+        Write-Host "(No apps listed: $($_.Exception.Message))" -ForegroundColor Yellow
+        Write-Host ''
+    }
+    Write-Host 'Find package names with: list-apps.ps1 <filter>'
+}
+
+if ($PSCmdlet.ParameterSetName -eq 'App' -and -not $App) {
+    Show-Usage
+    exit 0
 }
 
 try {
