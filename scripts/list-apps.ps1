@@ -10,6 +10,7 @@
     .\list-apps.ps1 wiki
 #>
 #Requires -Version 7
+# SPDX-License-Identifier: GPL-3.0-or-later
 [CmdletBinding()]
 param([Parameter(Position = 0)][string]$Filter, [switch]$All)
 

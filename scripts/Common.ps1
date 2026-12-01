@@ -1,4 +1,5 @@
 #Requires -Version 7
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Shared helpers for the Phase 0 scripts. Dot-source it: . "$PSScriptRoot\Common.ps1"
 
 Set-StrictMode -Version Latest
@@ -37,7 +38,7 @@ function Write-Usage {
 function Show-ErrorBox {
     param([Parameter(Mandatory)][string]$Message)
     Add-Type -AssemblyName System.Windows.Forms
-    [System.Windows.Forms.MessageBox]::Show($Message, 'Phone apps',
+    [System.Windows.Forms.MessageBox]::Show($Message, 'Oriel',
         [System.Windows.Forms.MessageBoxButtons]::OK,
         [System.Windows.Forms.MessageBoxIcon]::Error) | Out-Null
 }

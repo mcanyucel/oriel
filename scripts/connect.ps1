@@ -11,6 +11,7 @@
     Open app windows drop and reconnect.
 #>
 #Requires -Version 7
+# SPDX-License-Identifier: GPL-3.0-or-later
 [CmdletBinding()]
 param([switch]$Connect, [switch]$Reset, [switch]$Gui)
 

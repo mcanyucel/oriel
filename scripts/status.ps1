@@ -7,6 +7,7 @@
     .\status.ps1 -Watch      # one line every 10 s until Ctrl+C
 #>
 #Requires -Version 7
+# SPDX-License-Identifier: GPL-3.0-or-later
 [CmdletBinding()]
 param([switch]$Once, [switch]$Watch, [int]$Interval = 10)
 

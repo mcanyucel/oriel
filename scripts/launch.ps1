@@ -21,6 +21,7 @@
     reconnect and reopen the window for this long before giving up.
 #>
 #Requires -Version 7
+# SPDX-License-Identifier: GPL-3.0-or-later
 [CmdletBinding(DefaultParameterSetName = 'App')]
 param(
     [Parameter(Position = 0, ParameterSetName = 'App')][string]$App,

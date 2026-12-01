@@ -1,7 +1,9 @@
-# scrcpy-launcher (working title)
+# Oriel
 
 Open individual Android apps from your phone in their own sharp PC windows, using
 [scrcpy](https://github.com/Genymobile/scrcpy) virtual displays. See [IDEA.md](IDEA.md) for the plan.
+
+*An oriel is a bay window that projects out from a wall. Oriel projects your phone's apps out onto your desktop.*
 
 **Status: Phase 0.** PowerShell scripts plus Start menu shortcuts, used daily to learn what the real app needs.
 
@@ -19,7 +21,8 @@ Open individual Android apps from your phone in their own sharp PC windows, usin
    - `device.ip`: the phone's Wi-Fi IP (best: give it a DHCP reservation on the router)
    - `apps`: one entry per app. Find packages with `scripts\list-apps.ps1 <filter>`
 2. `scripts\connect.ps1 -Connect`: checks the connection.
-3. `scripts\install-shortcuts.ps1 -Install`: creates Start menu > **Phone Apps** (pin them to the taskbar from there).
+3. `scripts\install-shortcuts.ps1 -Install`: creates Start menu > **Oriel** with one shortcut per app plus **Oriel - Connect** and
+   **Oriel - Status** (pin them to the taskbar from there).
    Re-run it after editing the config.
 
 ## Scripts
@@ -87,3 +90,12 @@ Press it again to wake the phone, then press Alt+O in a scrcpy window to turn th
 ## scrcpy window controls
 
 Right-click = Back, middle-click = Home, Alt+F = 1:1 pixel size, Alt+G = resize to fit. Close the window to end the session.
+
+## License
+
+Oriel is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License
+as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+See [LICENSE](LICENSE).
+
+Oriel uses [scrcpy](https://github.com/Genymobile/scrcpy) (Apache-2.0) and Android's adb, which you install
+separately.

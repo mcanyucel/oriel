@@ -1,4 +1,6 @@
-# scrcpy Launcher (working title)
+# Oriel
+
+*An oriel is a bay window that projects out from a wall. Oriel projects your phone's apps out onto your desktop, each in its own window.*
 
 A small native app that opens individual Android apps from your phone in their own sharp, resizable PC windows, using scrcpy. Each app gets its own virtual display on the phone. Think "Phone Link apps, but sharp and configurable", or "WSA, but the apps actually run on your phone".
 
@@ -138,7 +140,7 @@ Wireless adb drops even in Android Studio, and "remove device and re-add" someti
 - Text input on virtual displays: check where the on-screen keyboard appears (`--display-ime-policy` in recent scrcpy) and use the PC keyboard where possible.
 - Several sessions at once means several encoders running on the phone. Watch battery and heat.
 - `--new-display` / `--start-app` need scrcpy 3.0+ and a reasonably recent Android (virtual displays: Android 10+, launching apps on them works best on 11+).
-- **Licensing**: scrcpy is Apache-2.0. Bundling it (and the adb it ships with) means including its license and notices. Apache-2.0 is compatible with GPL-3.0 if the project uses the same license as UPSight.
+- **Licensing**: Oriel is GPL-3.0-or-later. scrcpy is Apache-2.0, which can be combined with GPL-3.0. Bundling scrcpy (and the adb it ships with) means including its license and notices.
 
 ## Effort estimate
 
@@ -146,7 +148,3 @@ Wireless adb drops even in Android Studio, and "remove device and re-add" someti
 - MVP (device picker, app picker, profiles, launch, mDNS reconnect): **1–2 weekends**. Launching alone is a few hundred lines. Reliable wireless reconnect and the single-instance/shortcut handling are where the time goes.
 - QR pairing, tray, hotkeys, window memory: a few more evenings each.
 - Android helper app: a separate small project. Do it only if the reconnect pain is still there after v1.
-
-## Scheduling
-
-UPSight isn't started yet either. Pick one to take to a first release before starting the other. This one gets to a usable MVP faster, because scrcpy does the hard work.

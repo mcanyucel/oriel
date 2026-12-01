@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-    Creates Start menu shortcuts (folder "Phone Apps") for every app in config\profiles.json,
-    plus "Phone - Connect" and "Phone - Status". Re-run after editing the config.
+    Creates Start menu shortcuts (folder "Oriel") for every app in config\profiles.json,
+    plus "Oriel - Connect" and "Oriel - Status". Re-run after editing the config.
     App shortcuts run hidden (conhost --headless) and show errors in a message box.
     Without arguments it only prints usage.
 .PARAMETER Install
@@ -12,13 +12,14 @@
     Remove the shortcuts.
 #>
 #Requires -Version 7
+# SPDX-License-Identifier: GPL-3.0-or-later
 [CmdletBinding()]
 param([switch]$Install, [switch]$Desktop, [switch]$Remove)
 
 . "$PSScriptRoot\Common.ps1"
 
 if (-not ($Install -xor $Remove)) {
-    Write-Usage 'Manages the Start menu shortcuts (folder "Phone Apps") for the apps in config\profiles.json.' ([ordered]@{
+    Write-Usage 'Manages the Start menu shortcuts (folder "Oriel") for the apps in config\profiles.json.' ([ordered]@{
         'install-shortcuts.ps1 -Install [-Desktop]' = 'Create or recreate them (re-run after editing the config). -Desktop also puts app shortcuts on the desktop.'
         'install-shortcuts.ps1 -Remove'             = 'Remove them.'
         'install-shortcuts.ps1 -?'                  = 'Full help.'
@@ -26,9 +27,10 @@ if (-not ($Install -xor $Remove)) {
     exit 0
 }
 
-$folder = Join-Path ([Environment]::GetFolderPath('Programs')) 'Phone Apps'
+$programs = [Environment]::GetFolderPath('Programs')
+$folder = Join-Path $programs 'Oriel'
 $desktopDir = [Environment]::GetFolderPath('Desktop')
-$marker = 'scrcpy-launcher phase 0'
+$marker = 'oriel phase 0'
 
 # Remove shortcuts created earlier by this script (identified by their description).
 $shell = New-Object -ComObject WScript.Shell
@@ -72,7 +74,7 @@ foreach ($app in $config.apps) {
     if ($Desktop) { New-Shortcut (Join-Path $desktopDir "$safe.lnk") $conhost $launchArgs "Open $name from the phone" }
 }
 
-New-Shortcut (Join-Path $folder 'Phone - Connect.lnk') $pwsh `
+New-Shortcut (Join-Path $folder 'Oriel - Connect.lnk') $pwsh `
     "-NoProfile -ExecutionPolicy Bypass -NoExit -File `"$PSScriptRoot\connect.ps1`" -Connect" 'Connect to the phone'
-New-Shortcut (Join-Path $folder 'Phone - Status.lnk') $pwsh `
+New-Shortcut (Join-Path $folder 'Oriel - Status.lnk') $pwsh `
     "-NoProfile -ExecutionPolicy Bypass -NoExit -File `"$PSScriptRoot\status.ps1`" -Watch" 'Phone temperatures and battery'
