@@ -5,16 +5,39 @@ Open individual Android apps from your phone in their own sharp PC windows, usin
 
 *An oriel is a bay window that projects out from a wall. Oriel projects your phone's apps out onto your desktop.*
 
-**Status: Phase 0.** PowerShell scripts plus Start menu shortcuts, used daily to learn what the real app needs.
+**Status: Phase 1 started.** A desktop app (`src/`, C# / Avalonia) now sits in front of the logic that the Phase 0
+PowerShell scripts proved out. The scripts and their Start menu shortcuts keep working, and they share the app's config.
 
 ## Requirements
 
-- Windows, PowerShell 7 (`pwsh`)
+- Windows, PowerShell 7 (`pwsh`) for the scripts, .NET 10 SDK to build the app
 - scrcpy 3.0+ (`winget install Genymobile.scrcpy`)
-- Android platform-tools (optional; if present, its adb is used so Android Studio and scrcpy share one adb server)
+- Android platform-tools (optional; if present, its adb is used so Android Studio and scrcpy share one adb server.
+  Otherwise the adb that ships with scrcpy is used.)
 - Phone with Developer options > **Wireless debugging** enabled and paired with this PC once
 
-## Setup
+## The app
+
+```
+dotnet run --project src/Oriel.App
+dotnet publish src/Oriel.App -c Release -r win-x64     # single native exe (Native AOT)
+```
+
+- **Phone bar**: connects by itself and reconnects after drops, using the same order as the scripts (below).
+  It shows the connection, throttling status, temperatures and battery, and offers to save the phone's new IP
+  when it moved. If the phone falls asleep while app windows are open (they turn black), **Wake phone** wakes it.
+- **Apps**: one row per profile. **Open** starts it (or **Show** brings its window forward), **Edit** changes its
+  settings. **Add app…** lists the phone's apps, including the ones Samsung has put to sleep, which
+  `scrcpy --list-apps` leaves out. They show under their package name with an *asleep* tag, and still open.
+- **Open windows**: each window reconnects and reopens for 15 min after the connection drops. When the last one
+  closes and the phone is still locked, the phone goes back to sleep.
+
+Config: `%APPDATA%\Oriel\profiles.json`. On its first run the app copies `config\profiles.json` there, and from then on
+the scripts use that copy too. Pass `--config <path>` to use another file. Logs: `%LOCALAPPDATA%\Oriel\logs`.
+
+Tests: `dotnet test` (parsers, the scrcpy arguments the scripts build, the connect order against a scripted adb).
+
+## Setup (scripts)
 
 1. Copy `config/profiles.example.json` to `config/profiles.json` and fill in:
    - `device.serial`: `adb shell getprop ro.serialno`
@@ -40,6 +63,8 @@ Run any script **without arguments** to see its options. `launch.ps1` also lists
 the full help.
 
 Logs: `logs/launcher.log` (connection steps) and `logs/<app-id>.log` (scrcpy output per app).
+
+The scripts read `%APPDATA%\Oriel\profiles.json` once the app has created it, and `config\profiles.json` until then.
 
 ## How connecting works
 

@@ -57,6 +57,25 @@ Second difference: **connecting should need no thought.** Discovery and reconnec
     mDNS kept stale entries for ~2 min. On return, adb reconnected the wireless debugging connection by itself
     within 10 s, on a **new port**. Port 5555 was still being announced but needed an explicit `adb connect`.
   - Default display `720x1000/240` (480×667 dp, phone layout) fits a 1080p monitor.
+  - Wireless adb stability (week 1): no drops while streaming music or gaming. The phone gets hot while gaming.
+  - Sleeping apps are the norm, not an edge case: **66 of 145** third-party apps on the S23 were `enabled=4`
+    (ChatGPT, Bitwarden, Teams...). `pm list packages -3 -d` lists them in one call. Their labels can't be read
+    over the shell (no aapt on the phone), so the app picker shows them by package name. Launching one wakes it,
+    and from then on `--list-apps` shows its real name. A helper APK could supply the labels later.
+
+## Phase 1: the app (started 2026-12-08)
+
+`src/Oriel.Core` (logic, no UI), `src/Oriel.App` (Avalonia), `tests/Oriel.Core.Tests`. Core is a straight port of
+`scripts/Common.ps1` + `launch.ps1`: same connect order, same scrcpy arguments (tested against `launcher.log`).
+The config moved to `%APPDATA%\Oriel\profiles.json`, and the scripts follow it, so shortcuts and app share one config.
+
+Done in the first slice: background connect/reconnect with a 10 s health poll (thermal status, temperatures, battery,
+wakefulness), the IP-changed hint, app picker (incl. sleeping apps), profile editor, session list (reconnect for
+15 min after drops, sleep the phone after the last window if locked), a "Wake phone" button while windows are black,
+and quit confirmation while windows are open.
+
+Not yet: tray, single instance + IPC, shortcuts pointing at the app, QR pairing, window position memory,
+`adb tcpip` as an explicit opt-in toggle (still the scripts' `autoTcpip`), bundled scrcpy/adb, app icon.
 
 ## Core features (v1)
 
@@ -132,6 +151,12 @@ Wireless adb drops even in Android Studio, and "remove device and re-add" someti
 - **C# / .NET + Avalonia**: the app only starts processes and parses text, so there's no need for C++/ImGui or Rust/Tauri. scrcpy's own SDL window does the video rendering.
 - **Native AOT** for a single small exe that starts fast. Needs compiled bindings and System.Text.Json source generators. **Verify that AdvancedSharpAdbClient works with trimming/AOT early.** If it doesn't, fall back to calling the `adb` CLI.
 - **AdvancedSharpAdbClient**: talk to the adb server directly (device list, events, shell) instead of parsing `adb` output.
+  - Phase 1 decision: **not yet.** The app calls the `adb` CLI like the scripts do. It's AOT-safe and already proven.
+    Revisit when device events (`track-devices`) are worth it.
+- **Bundling adb**: scrcpy's Windows release already ships `adb.exe` (+ `AdbWinApi.dll`, `AdbWinUsbApi.dll`), so bundling
+  scrcpy brings adb along. The app looks for it next to `scrcpy.exe` after the SDK and PATH. Before a public
+  release, check the redistribution terms of Google's prebuilt platform-tools (scrcpy and Escrcpy ship them; adb's
+  source is Apache-2.0).
 - **mDNS**: use adb's own `adb mdns services` first. Only add a .NET mDNS library if that proves unreliable.
   - Recent adb servers **connect to already-paired devices automatically** over mDNS. The serial then looks like `adb-<serial>-<id>._adb-tls-connect._tcp`. Reconnect may mostly mean "keep the adb server running and watch device events", plus a fallback `adb connect` when auto-connect misses. Test how reliable this is on Samsung during Phase 0.
 - **scrcpy** runs as a child process with a built argument list.

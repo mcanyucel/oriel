@@ -1,0 +1,105 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Oriel.App.ViewModels"
+             x:Class="Oriel.App.Views.ProfileEditorView"
+             x:DataType="vm:ProfileEditorViewModel">
+    <Grid RowDefinitions="Auto,*,Auto">
+        <Grid ColumnDefinitions="*,Auto" Margin="22,18,22,6">
+            <TextBlock Classes="h1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+            <Button Grid.Column="1" Classes="link" Content="Close" Command="{Binding CancelCommand}" />
+        </Grid>
+
+        <ScrollViewer Grid.Row="1">
+            <StackPanel Margin="22,0,22,12" Spacing="6">
+                <TextBlock Classes="section" Text="APP" />
+                <TextBlock Text="Name (window title)" />
+                <TextBox Text="{Binding Name}" PlaceholderText="{Binding Package}" />
+                <TextBlock Text="Package" Margin="0,6,0,0" />
+                <TextBox Text="{Binding Package}" />
+                <TextBlock Classes="muted" Text="{Binding IdText}" IsVisible="{Binding !IsNew}" />
+
+                <TextBlock Classes="section" Text="WINDOW" />
+                <TextBlock Text="Virtual display (width x height / DPI)" />
+                <TextBox Text="{Binding Display}" PlaceholderText="{Binding DisplayPlaceholder}" />
+                <ItemsControl ItemsSource="{Binding DisplayPresets}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:Choice">
+                            <Button Classes="link" Margin="0,0,4,0"
+                                    Command="{Binding $parent[UserControl].((vm:ProfileEditorViewModel)DataContext).UsePresetCommand}"
+                                    CommandParameter="{Binding Value}">
+                                <TextBlock>
+                                    <Run Text="{Binding Label}" />
+                                    <Run Text="{Binding Value}" FontSize="11" />
+                                </TextBlock>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="muted" Text="{Binding LayoutHint}" TextWrapping="Wrap" />
+                <CheckBox IsChecked="{Binding AlwaysOnTop}" Content="Always on top" />
+                <CheckBox IsChecked="{Binding NoSystemDecorations}" Content="Hide the status and navigation bars" />
+
+                <TextBlock Classes="section" Text="PHONE" />
+                <CheckBox IsChecked="{Binding KeepActive}">
+                    <StackPanel>
+                        <TextBlock Text="Keep the phone awake while the window is open" />
+                        <TextBlock Classes="muted" TextWrapping="Wrap"
+                                   Text="Off = wake on demand: the window goes black a few seconds after your last input, and costs nothing while idle. Good for remote-control apps like music players." />
+                    </StackPanel>
+                </CheckBox>
+                <CheckBox IsChecked="{Binding TurnScreenOff}" Content="Turn the phone's own screen off" />
+                <CheckBox IsChecked="{Binding ForceRestart}" Content="Restart the app each time it opens" />
+                <CheckBox IsChecked="{Binding Audio}">
+                    <StackPanel>
+                        <TextBlock Text="Play audio on the PC" />
+                        <TextBlock Classes="muted" TextWrapping="Wrap"
+                                   Text="Off keeps the sound on the phone (and its Bluetooth headphones)." />
+                    </StackPanel>
+                </CheckBox>
+
+                <TextBlock Classes="section" Text="VIDEO AND KEYBOARD" />
+                <Grid ColumnDefinitions="*,12,*,12,*" RowDefinitions="Auto,Auto">
+                    <TextBlock Text="Codec" />
+                    <ComboBox Grid.Row="1" HorizontalAlignment="Stretch" ItemsSource="{Binding VideoCodecs}" SelectedItem="{Binding VideoCodec}" />
+                    <TextBlock Grid.Column="2" Text="Bit rate" />
+                    <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding VideoBitRate}" PlaceholderText="8M" />
+                    <TextBlock Grid.Column="4" Text="Max FPS" />
+                    <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding MaxFps}" PlaceholderText="no limit" />
+                </Grid>
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="For 60 FPS games, 16M (or H.265) keeps the picture sharp; the 8M default is the limit at 60 FPS." />
+                <TextBlock Text="On-screen keyboard" Margin="0,6,0,0" />
+                <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding ImePolicies}" SelectedItem="{Binding ImePolicy}" />
+
+                <TextBlock Classes="section" Text="MORE SCRCPY OPTIONS" />
+                <TextBox Text="{Binding ExtraArgs}" AcceptsReturn="True" MinHeight="64" TextWrapping="NoWrap"
+                         FontFamily="Cascadia Mono, Consolas, monospace" FontSize="12"
+                         PlaceholderText="One per line, e.g. --print-fps" />
+            </StackPanel>
+        </ScrollViewer>
+
+        <Border Grid.Row="2" BorderBrush="{DynamicResource CardBorder}" BorderThickness="0,1,0,0" Padding="22,12">
+            <StackPanel Spacing="8">
+                <TextBlock Classes="error" Text="{Binding Error}"
+                           IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Button Classes="danger" IsVisible="{Binding !IsNew}" Command="{Binding DeleteCommand}">
+                        <Panel>
+                            <TextBlock Text="Delete" IsVisible="{Binding !IsConfirmingDelete}" />
+                            <TextBlock Text="Really delete?" IsVisible="{Binding IsConfirmingDelete}" />
+                        </Panel>
+                    </Button>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                        <Button Content="Cancel" Command="{Binding CancelCommand}" />
+                        <Button Classes="accent" Content="Save" Command="{Binding SaveCommand}" IsDefault="True" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

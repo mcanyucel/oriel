@@ -1,0 +1,336 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System.Collections.ObjectModel;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Oriel.Core;
+using Oriel.Core.Adb;
+using Oriel.Core.Apps;
+using Oriel.Core.Config;
+using Oriel.Core.Phone;
+using Oriel.Core.Sessions;
+
+namespace Oriel.App.ViewModels;
+
+public sealed partial class MainViewModel : ViewModelBase, IDisposable
+{
+    private const int MaxLogLines = 300;
+    private static readonly OrielConfig EmptyConfig = new();
+
+    private readonly ConfigStore? _store;
+    private readonly ToolPaths? _tools;
+    private readonly AdbClient? _adb;
+    private readonly PhoneConnector? _connector;
+    private readonly ConnectionMonitor? _monitor;
+    private readonly SessionManager? _sessions;
+    private readonly DispatcherTimer _clock;
+    private readonly Queue<string> _logLines = new();
+
+    public MainViewModel(string[] args)
+    {
+        Log = new OrielLog(OrielLog.DefaultDirectory);
+        Log.Written += e => Ui(() => AppendLog(e));
+        Device = new DeviceViewModel(this);
+
+        try
+        {
+            _store = ConfigStore.Open(ConfigArgument(args));
+            ConfigPath = _store.FilePath;
+            if (_store.ImportedFrom is { } from)
+                Log.Info($"Copied the scripts' config from {from} to {_store.FilePath}. The scripts use this copy from now on.");
+            _tools = ToolLocator.Locate(_store.Config);
+        }
+        catch (Exception e)
+        {
+            StartupError = _store is null ? $"Could not read {ConfigStore.DefaultPath}:\n{e.Message}" : e.Message;
+            Log.Info($"ERROR: {StartupError}");
+        }
+
+        if (_tools is not null)
+        {
+            _adb = new AdbClient(new AdbProcessRunner(_tools.Adb));
+            _connector = new PhoneConnector(_adb, Log);
+            _monitor = new ConnectionMonitor(() => Config, _connector, _adb, Log);
+            _monitor.Changed += () => Ui(RefreshDevice);
+            _sessions = new SessionManager(() => Config, _tools, _connector, _adb, Log);
+            _sessions.SessionAdded += s => Ui(() => OnSessionAdded(s));
+            _sessions.SessionChanged += s => Ui(() => OnSessionChanged(s));
+            _sessions.SessionRemoved += s => Ui(() => OnSessionRemoved(s));
+            ToolsText = $"adb {_tools.Adb}";
+            _ = CheckScrcpyAsync(_tools.Scrcpy);
+            _monitor.Start();
+        }
+
+        RebuildProfiles();
+        RefreshDevice();
+        _clock = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) =>
+        {
+            foreach (var s in Sessions) s.Refresh();
+        });
+        _clock.Start();
+    }
+
+    public OrielLog Log { get; }
+    public DeviceViewModel Device { get; }
+    public ObservableCollection<ProfileItemViewModel> Profiles { get; } = [];
+    public ObservableCollection<SessionItemViewModel> Sessions { get; } = [];
+
+    public string ConfigPath { get; } = ConfigStore.DefaultPath;
+
+    [ObservableProperty] public partial string? StartupError { get; set; }
+    [ObservableProperty] public partial string? Notice { get; set; }
+    [ObservableProperty] public partial string ToolsText { get; set; } = "";
+    [ObservableProperty] public partial string LogText { get; set; } = "";
+    [ObservableProperty] public partial bool HasProfiles { get; set; }
+    [ObservableProperty] public partial bool HasSessions { get; set; }
+    [ObservableProperty] public partial bool IsQuitConfirmVisible { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPanel))]
+    public partial ViewModelBase? Panel { get; set; }
+
+    public bool HasPanel => Panel is not null;
+    public bool CanUsePhone => _sessions is not null;
+    public bool HasActiveSessions => _sessions?.HasActiveSessions ?? false;
+
+    /// <summary>Raised once the window may really close (after the quit confirmation).</summary>
+    public event Action? QuitReady;
+
+    internal OrielConfig Config => _store?.Config ?? EmptyConfig;
+    internal ConnectionMonitor? Monitor => _monitor;
+
+    // ------------------------------------------------------------ apps
+
+    [RelayCommand]
+    private void AddApp()
+    {
+        var picker = new AppPickerViewModel(this);
+        Panel = picker;
+        _ = picker.LoadAsync();
+    }
+
+    internal void EditProfile(AppProfile profile) =>
+        Panel = new ProfileEditorViewModel(this, profile, isNew: false);
+
+    internal void StartNewProfile(string? name, string package)
+    {
+        var profile = new AppProfile { Id = Config.NewAppId(name ?? package.Split('.').Last()), Name = name, Package = package };
+        Panel = new ProfileEditorViewModel(this, profile, isNew: true);
+    }
+
+    [RelayCommand]
+    internal void ClosePanel() => Panel = null;
+
+    internal bool IsAdded(string package) =>
+        Config.Apps.Any(a => string.Equals(a.Package, package, StringComparison.Ordinal));
+
+    internal bool SaveProfile(AppProfile profile, bool isNew)
+    {
+        if (_store is null) return false;
+        if (isNew) Config.Apps.Add(profile);
+        if (!TrySaveConfig()) return false;
+        RebuildProfiles();
+        Panel = null;
+        return true;
+    }
+
+    internal void DeleteProfile(AppProfile profile)
+    {
+        Config.Apps.Remove(profile);
+        TrySaveConfig();
+        RebuildProfiles();
+        Panel = null;
+    }
+
+    internal async Task<IReadOnlyList<PhoneApp>> ListAppsAsync(CancellationToken ct)
+    {
+        if (_tools is null || _adb is null || _connector is null) throw new InvalidOperationException(StartupError ?? "Not ready");
+        var serial = _monitor?.Connection?.Serial ?? (await _connector.ConnectAsync(Config.Device, ct)).Serial;
+        return await new AppCatalog(_tools, _adb).ListAsync(serial, ct);
+    }
+
+    internal void LaunchOrFocus(AppProfile profile)
+    {
+        if (_sessions is null) return;
+        if (_sessions.FindActive(profile.Id) is { } running)
+        {
+            Focus(running);
+            return;
+        }
+        // A new attempt replaces an earlier failure of the same app.
+        foreach (var failed in _sessions.Sessions.Where(s => !s.IsActive && s.Profile.Id == profile.Id).ToList())
+            _sessions.Dismiss(failed);
+        _sessions.Launch(profile);
+    }
+
+    /// <summary>One-off launch without a profile, with the config's defaults (like launch.ps1 -Package).</summary>
+    internal void LaunchOnce(PhoneApp app) =>
+        LaunchOrFocus(new AppProfile { Id = app.Package, Name = app.Name == app.Package ? null : app.Name, Package = app.Package });
+
+    private void RebuildProfiles()
+    {
+        Profiles.Clear();
+        foreach (var app in Config.Apps)
+        {
+            Profiles.Add(new ProfileItemViewModel(this, app, EffectiveSettings.Resolve(app, Config.Defaults))
+            {
+                IsRunning = _sessions?.FindActive(app.Id) is not null,
+            });
+        }
+        HasProfiles = Profiles.Count > 0;
+    }
+
+    // ------------------------------------------------------------ sessions
+
+    internal void Focus(ScrcpySession session)
+    {
+        if (session.ProcessId is { } pid) NativeWindows.Focus(pid);
+    }
+
+    internal Task StopAsync(ScrcpySession session) => _sessions?.StopAsync(session) ?? Task.CompletedTask;
+
+    internal void Dismiss(ScrcpySession session) => _sessions?.Dismiss(session);
+
+    private void OnSessionAdded(ScrcpySession s)
+    {
+        if (Sessions.Any(x => x.Session == s)) return;
+        Sessions.Add(new SessionItemViewModel(this, s));
+        HasSessions = true;
+        UpdateRunningFlags();
+    }
+
+    private void OnSessionChanged(ScrcpySession s)
+    {
+        var item = Sessions.FirstOrDefault(x => x.Session == s);
+        var wasRunning = item?.IsRunning ?? false;
+        item?.Refresh();
+        UpdateRunningFlags();
+        // The session just woke the phone: refresh the phone bar now rather than at the next poll.
+        if (s.State == SessionState.Running && !wasRunning) _monitor?.Kick(manual: false);
+        RefreshDevice();
+    }
+
+    private void OnSessionRemoved(ScrcpySession s)
+    {
+        if (Sessions.FirstOrDefault(x => x.Session == s) is { } item) Sessions.Remove(item);
+        HasSessions = Sessions.Count > 0;
+        UpdateRunningFlags();
+        RefreshDevice();
+    }
+
+    private void UpdateRunningFlags()
+    {
+        foreach (var p in Profiles) p.IsRunning = _sessions?.FindActive(p.Profile.Id) is not null;
+    }
+
+    // ------------------------------------------------------------ phone
+
+    private void RefreshDevice() => Device.Update(_monitor, Config, HasActiveSessions);
+
+    internal async Task DetectPhoneAsync()
+    {
+        if (_connector is null) return;
+        try
+        {
+            var found = await _connector.DetectAsync();
+            var device = Config.Device;
+            device.Serial = found.Serial;
+            device.Ip = found.Ip;
+            if (string.IsNullOrWhiteSpace(device.Name)) device.Name = found.Name;
+            device.Port ??= found.Port;
+            device.AutoTcpip ??= found.AutoTcpip;
+            Device.SetupError = null;
+            TrySaveConfig();
+            _monitor?.Kick();
+        }
+        catch (Exception e)
+        {
+            Device.SetupError = e.Message;
+        }
+        RefreshDevice();
+    }
+
+    internal void SaveDeviceIp(string ip)
+    {
+        Config.Device.Ip = ip;
+        if (TrySaveConfig()) Log.Info($"Saved phone IP {ip}");
+        RefreshDevice();
+    }
+
+    // ------------------------------------------------------------ misc
+
+    [RelayCommand]
+    private void OpenLogFolder() => NativeWindows.Open(Log.LogDirectory);
+
+    [RelayCommand]
+    private void OpenConfigFolder() => NativeWindows.Open(Path.GetDirectoryName(ConfigPath)!);
+
+    [RelayCommand]
+    private void DismissNotice() => Notice = null;
+
+    /// <summary>Called by the window when it is asked to close.</summary>
+    public bool ConfirmQuit()
+    {
+        if (!HasActiveSessions) return true;
+        IsQuitConfirmVisible = true;
+        return false;
+    }
+
+    [RelayCommand]
+    private async Task QuitAndCloseWindows()
+    {
+        IsQuitConfirmVisible = false;
+        if (_sessions is not null) await _sessions.StopAllAsync();
+        QuitReady?.Invoke();
+    }
+
+    [RelayCommand]
+    private void CancelQuit() => IsQuitConfirmVisible = false;
+
+    public void Dispose()
+    {
+        _clock.Stop();
+        _monitor?.Dispose();
+    }
+
+    private bool TrySaveConfig()
+    {
+        try
+        {
+            _store?.Save();
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Notice = $"Could not save {ConfigPath}: {e.Message}";
+            return false;
+        }
+    }
+
+    private async Task CheckScrcpyAsync(string scrcpy)
+    {
+        var version = await ToolLocator.GetScrcpyVersionAsync(scrcpy);
+        Ui(() =>
+        {
+            ToolsText = $"scrcpy {version?.ToString() ?? "(unknown version)"} · {ToolsText}";
+            if (version is not null && version < ToolLocator.MinimumScrcpy)
+                Notice = $"scrcpy {version} is too old: Oriel needs {ToolLocator.MinimumScrcpy} or newer for --new-display and --start-app.";
+        });
+    }
+
+    private void AppendLog(LogEntry e)
+    {
+        foreach (var line in e.Message.Split('\n'))
+            _logLines.Enqueue($"{e.Time:HH:mm:ss}  {line.TrimEnd()}");
+        while (_logLines.Count > MaxLogLines) _logLines.Dequeue();
+        LogText = string.Join('\n', _logLines);
+    }
+
+    private static string? ConfigArgument(string[] args)
+    {
+        var i = Array.IndexOf(args, "--config");
+        return i >= 0 && i + 1 < args.Length ? Path.GetFullPath(args[i + 1]) : null;
+    }
+
+    internal static void Ui(Action action) => Dispatcher.UIThread.Post(action);
+}

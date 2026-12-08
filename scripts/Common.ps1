@@ -6,7 +6,10 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $script:Root       = Split-Path $PSScriptRoot -Parent
-$script:ConfigPath = Join-Path $script:Root 'config\profiles.json'
+# The app (src/Oriel.App) keeps the config in %APPDATA%\Oriel and copies this repo's config there on its
+# first run. Once that copy exists, the scripts use it too, so the app and the shortcuts never disagree.
+$script:AppConfig  = Join-Path $env:APPDATA 'Oriel\profiles.json'
+$script:ConfigPath = if (Test-Path $script:AppConfig) { $script:AppConfig } else { Join-Path $script:Root 'config\profiles.json' }
 $script:LogDir     = Join-Path $script:Root 'logs'
 $script:LogFile    = Join-Path $script:LogDir 'launcher.log'
 $script:AdbPath    = $null
@@ -182,6 +185,8 @@ function Invoke-PhoneWake {
 
 function Test-OtherSessions {
     $me = $PID
+    # Windows opened by the app (or anything else) count too; our own scrcpy has already exited here.
+    if (Get-Process scrcpy -ErrorAction SilentlyContinue) { return $true }
     @(Get-CimInstance Win32_Process -Filter "Name = 'pwsh.exe'" |
         Where-Object { $_.ProcessId -ne $me -and $_.CommandLine -like '*launch.ps1*' }).Count -gt 0
 }
@@ -228,7 +233,7 @@ function Connect-Phone {
     # 2. Fixed port at a different IP (DHCP gave the phone a new address).
     $plain = $services | Where-Object Type -eq '_adb._tcp' | Select-Object -First 1
     if ($plain -and $plain.Address -ne $target -and (Connect-AdbAddress $plain.Address)) {
-        Write-Log "Phone found at $($plain.Address) via mDNS. Update device.ip in config/profiles.json (or add a DHCP reservation)."
+        Write-Log "Phone found at $($plain.Address) via mDNS. Update device.ip in $script:ConfigPath (or add a DHCP reservation)."
         return $plain.Address
     }
 

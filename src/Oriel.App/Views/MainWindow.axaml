@@ -1,0 +1,303 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Oriel.App.ViewModels"
+        xmlns:v="using:Oriel.App.Views"
+        x:Class="Oriel.App.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Icon="/Assets/avalonia-logo.ico"
+        Title="Oriel"
+        Width="1060" Height="720" MinWidth="780" MinHeight="520"
+        Background="{DynamicResource WindowBg}">
+
+    <Window.DataTemplates>
+        <DataTemplate DataType="vm:AppPickerViewModel">
+            <v:AppPickerView />
+        </DataTemplate>
+        <DataTemplate DataType="vm:ProfileEditorViewModel">
+            <v:ProfileEditorView />
+        </DataTemplate>
+    </Window.DataTemplates>
+
+    <Panel>
+        <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="16">
+
+            <!-- Startup problems (no scrcpy/adb, unreadable config) -->
+            <Border Classes="banner bad" Margin="0,0,0,12"
+                    IsVisible="{Binding StartupError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <SelectableTextBlock Text="{Binding StartupError}" TextWrapping="Wrap" />
+            </Border>
+
+            <!-- Phone -->
+            <Border Grid.Row="1" Classes="card" DataContext="{Binding Device}" x:DataType="vm:DeviceViewModel">
+                <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto">
+                    <Ellipse Classes="dot" Margin="2,0,14,0" VerticalAlignment="Center"
+                             Classes.ok="{Binding IsConnected}"
+                             Classes.busy="{Binding IsConnecting}"
+                             Classes.bad="{Binding IsOffline}" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Classes="h1" Text="{Binding Title}" />
+                            <TextBlock Classes="muted" Text="{Binding StatusText}" VerticalAlignment="Center" FontSize="13" />
+                        </StackPanel>
+                        <TextBlock Classes="muted" Text="{Binding ConnectionText}"
+                                   IsVisible="{Binding ConnectionText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
+                                IsEnabled="{Binding IsAvailable}">
+                        <Button Classes="accent" Content="Set up phone" Command="{Binding DetectCommand}"
+                                IsVisible="{Binding IsNotConfigured}"
+                                ToolTip.Tip="Finds a paired phone (wireless debugging or USB) and saves it to the config." />
+                        <Button Content="Reconnect" Command="{Binding ReconnectCommand}"
+                                IsVisible="{Binding !IsNotConfigured}"
+                                ToolTip.Tip="Check the connection now instead of waiting for the next try." />
+                        <Button Content="Reset connections" Command="{Binding ResetCommand}"
+                                IsVisible="{Binding !IsNotConfigured}"
+                                ToolTip.Tip="Drops every wireless adb connection (not the adb server, so Android Studio keeps its devices), then reconnects. Open app windows reconnect by themselves." />
+                    </StackPanel>
+
+                    <!-- Health -->
+                    <WrapPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,14,0,0"
+                               IsVisible="{Binding HasHealth}" ItemSpacing="12" LineSpacing="12">
+
+                        <!-- Temperatures: thermometer colored by the hottest sensor -->
+                        <Border Classes="tile" IsVisible="{Binding HasTemps}">
+                            <StackPanel Orientation="Horizontal" Spacing="14">
+                                <Grid Width="22" Height="50" VerticalAlignment="Center">
+                                    <!-- outlines first, fills on top, so the bulb's outline doesn't cut through the column -->
+                                    <Border Classes="gauge-outline" Width="12" Height="40" CornerRadius="6"
+                                            HorizontalAlignment="Center" VerticalAlignment="Top" />
+                                    <Ellipse Classes="gauge-outline" Width="20" Height="20"
+                                             HorizontalAlignment="Center" VerticalAlignment="Bottom" />
+                                    <Border Classes="gauge" Classes.warn="{Binding TempWarn}" Classes.bad="{Binding TempBad}"
+                                            Width="6" CornerRadius="3" Height="{Binding ThermometerFill}"
+                                            HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,10" />
+                                    <Ellipse Classes="gauge" Classes.warn="{Binding TempWarn}" Classes.bad="{Binding TempBad}"
+                                             Width="14" Height="14" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,3" />
+                                </Grid>
+                                <StackPanel VerticalAlignment="Center" Spacing="1">
+                                    <TextBlock Classes="metric" Classes.warn="{Binding TempWarn}" Classes.bad="{Binding TempBad}"
+                                               Text="{Binding MaxTempText}" />
+                                    <TextBlock Classes="muted" Text="{Binding HottestText}" />
+                                    <Border Classes="pill" Margin="0,4,0,0" HorizontalAlignment="Left"
+                                            Classes.ok="{Binding ThrottleOk}" Classes.warn="{Binding ThrottleWarn}" Classes.bad="{Binding ThrottleBad}"
+                                            ToolTip.Tip="Android's thermal status. From 'moderate' up the video encoder throttles and windows start to lag.">
+                                        <TextBlock Text="{Binding ThrottleText}" />
+                                    </Border>
+                                </StackPanel>
+                                <Rectangle Width="1" Fill="{DynamicResource CardBorder}" Margin="0,2" />
+                                <ItemsControl ItemsSource="{Binding Sensors}" VerticalAlignment="Center">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="3" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:SensorItem">
+                                            <StackPanel Margin="0,2,18,2" ToolTip.Tip="{Binding RawName}">
+                                                <TextBlock Classes="muted" FontSize="11" Text="{Binding Label}" />
+                                                <TextBlock Classes="sensor" Classes.warn="{Binding IsWarn}" Classes.bad="{Binding IsBad}"
+                                                           Text="{Binding Value}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Battery: filled to the charge level, bolt while charging -->
+                        <Border Classes="tile" IsVisible="{Binding HasBattery}">
+                            <StackPanel Orientation="Horizontal" Spacing="14">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="1">
+                                    <Border Classes="gauge-outline" Width="48" Height="26" CornerRadius="6" Padding="2.5">
+                                        <Panel>
+                                            <Border Classes="gauge" Classes.warn="{Binding BatteryWarn}" Classes.bad="{Binding BatteryBad}"
+                                                    HorizontalAlignment="Left" Width="{Binding BatteryFill}" CornerRadius="3" />
+                                            <Path IsVisible="{Binding IsCharging}" Classes="bolt"
+                                                  Data="M8,0 L1,10 L6,10 L4,17 L12,6 L7,6 Z"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Panel>
+                                    </Border>
+                                    <Border Width="3" Height="10" CornerRadius="0,2,2,0" VerticalAlignment="Center"
+                                            Background="{DynamicResource GaugeOutline}" />
+                                </StackPanel>
+                                <StackPanel VerticalAlignment="Center" Spacing="1">
+                                    <TextBlock Classes="metric" Classes.warn="{Binding BatteryWarn}" Classes.bad="{Binding BatteryBad}"
+                                               Text="{Binding BatteryPercentText}" />
+                                    <TextBlock Classes="muted" Text="{Binding ChargingText}" />
+                                    <TextBlock Classes="muted" Text="{Binding BatteryDetail}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </WrapPanel>
+
+                    <!-- Asleep: windows are black until the phone wakes -->
+                    <Border Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Classes="banner" Margin="0,12,0,0"
+                            IsVisible="{Binding IsAsleep}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap"
+                                       Text="The phone is asleep, so app windows show black. Wake it to bring them back (this never toggles it off like the power button does)." />
+                            <Button Grid.Column="1" Classes="small" Margin="12,0,0,0" Content="Wake phone" Command="{Binding WakeCommand}" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Errors, setup help, IP hint -->
+                    <StackPanel Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Spacing="8">
+                        <SelectableTextBlock Classes="muted" Margin="0,10,0,0" TextWrapping="Wrap" FontSize="13"
+                                             Text="{Binding ErrorText}"
+                                             IsVisible="{Binding ErrorText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <SelectableTextBlock Classes="error" Text="{Binding SetupError}"
+                                             IsVisible="{Binding SetupError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <Border Classes="banner" Margin="0,4,0,0"
+                                IsVisible="{Binding IpHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{Binding IpHint}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Classes="small" Margin="12,0,0,0" Content="Save new IP" Command="{Binding SaveIpCommand}" />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Apps | windows + log -->
+            <Grid Grid.Row="2" ColumnDefinitions="*,16,380" Margin="0,16,0,0">
+
+                <Border Classes="card" Padding="0">
+                    <Grid RowDefinitions="Auto,*">
+                        <Grid ColumnDefinitions="*,Auto" Margin="18,14,14,8">
+                            <TextBlock Classes="h2" Text="Apps" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Classes="accent" Content="Add app…" Command="{Binding AddAppCommand}"
+                                    IsEnabled="{Binding CanUsePhone}" />
+                        </Grid>
+                        <TextBlock Grid.Row="1" Classes="muted" Margin="18,4,18,18" TextWrapping="Wrap" FontSize="13"
+                                   IsVisible="{Binding !HasProfiles}"
+                                   Text="No apps yet. Click Add app… to pick one from the phone. Each app opens in its own window, with its own size and settings." />
+                        <ScrollViewer Grid.Row="1" IsVisible="{Binding HasProfiles}">
+                            <ItemsControl ItemsSource="{Binding Profiles}" Margin="8,0,8,8">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ProfileItemViewModel">
+                                        <Border Classes="row">
+                                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                                <Border Classes="avatar" Margin="0,0,12,0">
+                                                    <TextBlock Text="{Binding Initial}" />
+                                                </Border>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                                        <Border Classes="pill ok" IsVisible="{Binding IsRunning}">
+                                                            <TextBlock Text="open" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <TextBlock Classes="muted" Text="{Binding Summary}" TextTrimming="CharacterEllipsis"
+                                                               ToolTip.Tip="{Binding Package}" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                    <Button Classes="link" Content="Edit" Command="{Binding EditCommand}" />
+                                                    <Button Classes="small" MinWidth="64" HorizontalContentAlignment="Center"
+                                                            Content="{Binding LaunchText}" Command="{Binding LaunchCommand}" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+
+                <Grid Grid.Column="2" RowDefinitions="Auto,12,*">
+                    <!-- Open windows -->
+                    <Border Classes="card" Padding="0">
+                        <StackPanel>
+                            <TextBlock Classes="h2" Text="Open windows" Margin="18,14,18,8" />
+                            <TextBlock Classes="muted" Margin="18,0,18,16" Text="None." IsVisible="{Binding !HasSessions}" />
+                            <ItemsControl ItemsSource="{Binding Sessions}" Margin="8,0,8,8" IsVisible="{Binding HasSessions}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:SessionItemViewModel">
+                                        <Border Classes="row">
+                                            <StackPanel Spacing="4">
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                        <Border Classes="pill" Classes.ok="{Binding IsRunning}" Classes.warn="{Binding IsBusy}" Classes.bad="{Binding IsFailed}">
+                                                            <TextBlock Text="{Binding StateText}" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
+                                                        <Button Classes="link" Content="Show" Command="{Binding FocusCommand}" IsVisible="{Binding IsRunning}" />
+                                                        <Button Classes="link" Content="Log" Command="{Binding OpenLogCommand}" />
+                                                        <Button Classes="link" Content="Retry" Command="{Binding RetryCommand}" IsVisible="{Binding IsFailed}" />
+                                                        <Button Classes="link" Content="Dismiss" Command="{Binding DismissCommand}" IsVisible="{Binding IsFailed}" />
+                                                        <Button Classes="link" Content="Close" Command="{Binding CloseCommand}" IsVisible="{Binding IsActive}" />
+                                                    </StackPanel>
+                                                </Grid>
+                                                <TextBlock Classes="muted" Text="{Binding Detail}" TextWrapping="Wrap"
+                                                           IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                                <SelectableTextBlock Classes="error" FontSize="12" Text="{Binding ErrorText}"
+                                                                     IsVisible="{Binding IsFailed}" MaxHeight="160" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Log -->
+                    <Border Grid.Row="2" Classes="card" Padding="0">
+                        <Grid RowDefinitions="Auto,*">
+                            <Grid ColumnDefinitions="*,Auto" Margin="18,12,10,4">
+                                <TextBlock Classes="h2" Text="Log" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Classes="link" Content="Open folder" Command="{Binding OpenLogFolderCommand}" />
+                            </Grid>
+                            <ScrollViewer Grid.Row="1" x:Name="LogScroller" Margin="18,0,8,12">
+                                <SelectableTextBlock Classes="muted" Text="{Binding LogText}" TextWrapping="Wrap"
+                                                     FontFamily="Cascadia Mono, Consolas, monospace" FontSize="11" />
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <!-- Footer -->
+            <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="2,12,0,0">
+                <StackPanel Spacing="6">
+                    <Border Classes="banner bad" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Classes="link" Content="Dismiss" Command="{Binding DismissNoticeCommand}" />
+                        </Grid>
+                    </Border>
+                    <TextBlock Classes="muted" Text="{Binding ToolsText}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Button Grid.Column="1" Classes="link" VerticalAlignment="Bottom" Content="Open config folder"
+                        Command="{Binding OpenConfigFolderCommand}" ToolTip.Tip="{Binding ConfigPath}" />
+            </Grid>
+        </Grid>
+
+        <!-- Side panel: add app / edit app -->
+        <Panel IsVisible="{Binding HasPanel}">
+            <Border Background="{DynamicResource Scrim}" PointerPressed="OnScrimPressed" />
+            <Border Classes="card" HorizontalAlignment="Right" Width="480" Margin="0" Padding="0"
+                    CornerRadius="10,0,0,10" BoxShadow="0 4 24 0 #40000000">
+                <ContentControl Content="{Binding Panel}" />
+            </Border>
+        </Panel>
+
+        <!-- Quit with windows open -->
+        <Panel IsVisible="{Binding IsQuitConfirmVisible}">
+            <Border Background="{DynamicResource Scrim}" />
+            <Border Classes="card" HorizontalAlignment="Center" VerticalAlignment="Center" Width="420" Padding="22"
+                    BoxShadow="0 4 24 0 #40000000">
+                <StackPanel Spacing="14">
+                    <TextBlock Classes="h2" Text="Close the open app windows?" />
+                    <TextBlock TextWrapping="Wrap"
+                               Text="Oriel keeps them connected and reopens them after a drop. Quitting closes them." />
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                        <Button Content="Keep Oriel open" Command="{Binding CancelQuitCommand}" />
+                        <Button Classes="accent" Content="Close windows and quit" Command="{Binding QuitAndCloseWindowsCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Panel>
+    </Panel>
+</Window>

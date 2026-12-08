@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System.ComponentModel;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Oriel.App.ViewModels;
+
+namespace Oriel.App.Views;
+
+public partial class MainWindow : Window
+{
+    private bool _quitConfirmed;
+
+    public MainWindow() => InitializeComponent();
+
+    private MainViewModel? Vm => DataContext as MainViewModel;
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (Vm is not { } vm) return;
+        vm.QuitReady += () =>
+        {
+            _quitConfirmed = true;
+            Close();
+        };
+        vm.PropertyChanged += OnVmPropertyChanged;
+    }
+
+    private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        // Keep the log scrolled to the newest line.
+        if (e.PropertyName == nameof(MainViewModel.LogText))
+            Dispatcher.UIThread.Post(() => LogScroller.ScrollToEnd(), DispatcherPriority.Background);
+    }
+
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        if (!_quitConfirmed && Vm is { } vm && !vm.ConfirmQuit()) e.Cancel = true;
+        base.OnClosing(e);
+    }
+
+    // Clicking outside closes the app list, but never the editor (it would lose unsaved changes).
+    private void OnScrimPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (Vm?.Panel is AppPickerViewModel) Vm.ClosePanel();
+    }
+}

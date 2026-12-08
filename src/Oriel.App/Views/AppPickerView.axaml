@@ -1,0 +1,71 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Oriel.App.ViewModels"
+             x:Class="Oriel.App.Views.AppPickerView"
+             x:DataType="vm:AppPickerViewModel">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" Margin="22,18,22,18">
+        <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="h1" Text="Add an app" />
+            <Button Grid.Column="1" Classes="link" Content="Close" Command="{Binding CloseCommand}" />
+        </Grid>
+
+        <TextBox Grid.Row="1" Margin="0,14,0,0" Text="{Binding Search}" PlaceholderText="Search by name or package" />
+
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" Margin="0,8,0,4">
+            <CheckBox Content="Show system apps" IsChecked="{Binding ShowSystem}" />
+            <TextBlock Grid.Column="1" Classes="muted" Text="{Binding CountText}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <Button Grid.Column="2" Classes="link" Content="Refresh" Command="{Binding RefreshCommand}" />
+        </Grid>
+
+        <StackPanel Grid.Row="3" Spacing="6">
+            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" />
+            <TextBlock Classes="muted" Text="Reading the app list from the phone…" IsVisible="{Binding IsLoading}" />
+            <SelectableTextBlock Classes="error" Text="{Binding Error}"
+                                 IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+
+        <ListBox Grid.Row="4" Margin="-6,6,-6,0" ItemsSource="{Binding Visible}" Background="Transparent">
+            <ListBox.Styles>
+                <Style Selector="ListBoxItem">
+                    <Setter Property="Padding" Value="6,4" />
+                    <Setter Property="CornerRadius" Value="6" />
+                </Style>
+            </ListBox.Styles>
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:PickerAppViewModel">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel VerticalAlignment="Center" Spacing="1">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="250" />
+                                <Border Classes="pill" IsVisible="{Binding Tag, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                        ToolTip.Tip="{Binding TagHint}">
+                                    <TextBlock Text="{Binding Tag}" />
+                                </Border>
+                                <Border Classes="pill ok" IsVisible="{Binding IsAdded}">
+                                    <TextBlock Text="added" />
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Classes="muted" Text="{Binding Package}" IsVisible="{Binding ShowPackage}"
+                                       TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                            <Button Classes="link" Content="Open once" Command="{Binding OpenOnceCommand}"
+                                    ToolTip.Tip="Open it now with the default settings, without adding it." />
+                            <Button Classes="small accent" Content="Add" Command="{Binding AddCommand}" />
+                        </StackPanel>
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <StackPanel Grid.Row="5" Margin="0,12,0,0" Spacing="6">
+            <TextBlock Classes="muted" Text="Not listed? Add it by package name:" />
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBox Text="{Binding ManualPackage}" PlaceholderText="e.g. com.fenerama.eksicep" />
+                <Button Grid.Column="1" Margin="8,0,0,0" Content="Add" Command="{Binding AddManualCommand}" />
+            </Grid>
+            <TextBlock Classes="error" FontSize="12" Text="{Binding ManualError}"
+                       IsVisible="{Binding ManualError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+    </Grid>
+</UserControl>
