@@ -275,11 +275,11 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         WakeAsync(_sessions?.Sessions.Any(s => s.IsActive && TurnsScreenOff(s)) ?? false);
 
     /// <summary>
-    /// Another app's window came to the front or was clicked (<see cref="WindowActivityHook"/>). If it is an app
+    /// Another app's window was clicked (<see cref="WindowClickHook"/>). If it is an app
     /// window and the phone fell asleep (black window), wake it: scrcpy's own MOD+p no longer does (scrcpy 5).
     /// Waking only lasts a few seconds unless the window is used, as on the lock screen.
     /// </summary>
-    internal void OnWindowActivity(int processId)
+    internal void OnWindowClicked(int processId)
     {
         if (_sessions?.Sessions.FirstOrDefault(s => s.State == SessionState.Running && s.ProcessId == processId)
             is not { } session) return;

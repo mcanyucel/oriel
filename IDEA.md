@@ -87,8 +87,8 @@ is also the installer's AppMutex, plus an `Oriel.Activate` event).
 Waking for wake-on-demand windows (2026-12-09, scrcpy 5.0.1, Android 17): scrcpy's Alt+P no longer wakes a dozing
 phone, and with `--new-display` scrcpy never turns the panel off again after a power key anyway. The virtual display
 shares the phone's power group (Android ignores scrcpy's FLAG_OWN_DISPLAY_GROUP), so any wake lights the panel. The app
-now wakes it itself, when a session window comes to the front or is clicked (WinEvent foreground / mouse capture) and
-from "Wake phone": `KEYCODE_WAKEUP`, then `cmd display power-off 0` half a second later for `turnScreenOff` sessions (run
+now wakes it itself, when you click into a session window (WinEvent mouse capture with the pointer in the client area;
+not on foreground changes, which every virtual desktop switch causes, nor on title bar drags) and from "Wake phone": `KEYCODE_WAKEUP`, then `cmd display power-off 0` half a second later for `turnScreenOff` sessions (run
 straight after the wake, the panel stays on). The panel flashes for about half a second; the phone dozes again ~5 s after
 the last input, as before.
 
