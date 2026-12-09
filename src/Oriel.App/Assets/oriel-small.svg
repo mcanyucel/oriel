@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- oriel.svg simplified for 16-24 px: fills the tile more, thicker frame, one mullion. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4F46E5"/>
+      <stop offset="1" stop-color="#1E2A78"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="256" height="256" rx="48" fill="url(#sky)"/>
+  <path d="M48,172 V100 A80,80 0 0 1 208,100 V172 Z" fill="#FFFFFF"/>
+  <path d="M72,160 V100 A56,56 0 0 1 184,100 V160 Z" fill="#FBBF24"/>
+  <rect x="116" y="30" width="24" height="134" fill="#FFFFFF"/>
+  <rect x="32" y="164" width="192" height="32" rx="6" fill="#FFFFFF"/>
+  <path d="M60,196 H196 L160,236 H96 Z" fill="#FFFFFF" fill-opacity="0.85"/>
+</svg>

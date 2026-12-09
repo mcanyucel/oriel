@@ -87,6 +87,14 @@ public sealed class AdbClient(ICommandRunner runner)
     public async Task<string> GetPropAsync(string serial, string name, CancellationToken ct = default) =>
         (await ShellAsync(serial, $"getprop {name}", TimeSpan.FromSeconds(5), ct).ConfigureAwait(false)).Output.Trim();
 
+    /// <summary>The name from About phone ("Galaxy S23 Ultra"); null when unset or unreadable.</summary>
+    public async Task<string?> GetDeviceNameAsync(string serial, CancellationToken ct = default)
+    {
+        var r = await ShellAsync(serial, "settings get global device_name", TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
+        var name = r.Output.Trim();
+        return r.ExitCode == 0 && name.Length > 0 && name != "null" && !name.Contains('\n') ? name : null;
+    }
+
     /// <summary>KEYCODE_WAKEUP never toggles (unlike POWER), so it is safe to send when already awake.</summary>
     public Task WakeAsync(string serial, CancellationToken ct = default) =>
         ShellAsync(serial, "input keyevent KEYCODE_WAKEUP", ct: ct);

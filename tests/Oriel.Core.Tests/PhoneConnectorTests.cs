@@ -123,6 +123,93 @@ public class PhoneConnectorTests
         Assert.DoesNotContain(fake.Calls, c => c.Contains("tcpip"));
     }
 
+    private const string Paired = $"Successfully paired to 192.168.1.50:37099 [guid=adb-{Hw}-aB12cD]";
+
+    private static FakeAdb PhoneAnswers(FakeAdb a, string serial) => a
+        .On($"-s {serial} shell getprop ro.serialno", Hw)
+        .On($"-s {serial} shell getprop ro.product.model", "SM-S918B")
+        .On($"-s {serial} shell settings get global device_name", "Galaxy S23 Ultra")
+        .On($"-s {serial} shell ip -4 -o addr show wlan0", "33: wlan0    inet 192.168.1.50/24 brd 192.168.1.255");
+
+    [Fact]
+    public async Task Pairs_and_uses_the_connection_adb_made_by_itself()
+    {
+        var (connector, fake) = Create(a => PhoneAnswers(a, Tls)
+            .On("pair 192.168.1.50:37099 123456", Paired)
+            .On("devices", $"List of devices attached\n{Tls}\tdevice\n"));
+
+        var d = await connector.PairAsync("192.168.1.50", 37099, "123456");
+
+        Assert.Equal((Hw, "192.168.1.50", "Galaxy S23 Ultra", 5555), (d.Serial, d.Ip, d.Name, d.Port));
+        Assert.DoesNotContain(fake.Calls, c => c.StartsWith("connect", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Pairs_then_connects_to_the_advertised_port()
+    {
+        var (connector, fake) = Create(a => PhoneAnswers(a, "192.168.1.50:41233")
+            .On("pair 192.168.1.50:37099 123456", Paired)
+            .On("devices", "List of devices attached\n")
+            .On("mdns services", $"List of discovered mdns services\nadb-{Hw}-aB12cD\t_adb-tls-connect._tcp\t192.168.1.50:41233\n")
+            .On("connect 192.168.1.50:41233", "connected to 192.168.1.50:41233")
+            .On("-s 192.168.1.50:41233 get-state", "device"));
+
+        var d = await connector.PairAsync("192.168.1.50", 37099, "123456");
+
+        Assert.Equal(Hw, d.Serial);
+        Assert.Contains("connect 192.168.1.50:41233", fake.Calls);
+    }
+
+    [Fact]
+    public async Task Pairing_with_a_wrong_code_says_so()
+    {
+        var (connector, _) = Create(a => a.On("pair 192.168.1.50:37099 000000", "Failed: Wrong password or connection was dropped."));
+
+        var e = await Assert.ThrowsAsync<PairingException>(() => connector.PairAsync("192.168.1.50", 37099, "000000"));
+
+        Assert.False(e.Paired);
+        Assert.Contains("Wrong pairing code", e.Message);
+    }
+
+    [Fact]
+    public async Task Paired_but_not_found_asks_for_the_connection_port()
+    {
+        var (connector, fake) = Create(a => a
+            .On("pair 192.168.1.50:37099 123456", Paired)
+            .On("devices", "List of devices attached\n")
+            .On("mdns services", "List of discovered mdns services\n"));
+
+        var e = await Assert.ThrowsAsync<PairingException>(() => connector.PairAsync("192.168.1.50", 37099, "123456"));
+
+        Assert.True(e.Paired);
+        Assert.Equal(PhoneConnector.PairSearchAttempts, fake.Calls.Count(c => c == "mdns services"));
+    }
+
+    [Fact]
+    public async Task Connects_a_new_phone_by_address()
+    {
+        var (connector, _) = Create(a => PhoneAnswers(a, "192.168.1.50:41233")
+            .On("connect 192.168.1.50:41233", "connected to 192.168.1.50:41233")
+            .On("-s 192.168.1.50:41233 get-state", "device"));
+
+        var d = await connector.ConnectNewAsync("192.168.1.50", 41233);
+
+        Assert.Equal((Hw, "192.168.1.50"), (d.Serial, d.Ip));
+    }
+
+    [Fact]
+    public async Task Falls_back_to_the_model_when_the_phone_has_no_name()
+    {
+        var (connector, _) = Create(a => PhoneAnswers(a, "192.168.1.50:41233")
+            .On("-s 192.168.1.50:41233 shell settings get global device_name", "null")
+            .On("connect 192.168.1.50:41233", "connected to 192.168.1.50:41233")
+            .On("-s 192.168.1.50:41233 get-state", "device"));
+
+        var d = await connector.ConnectNewAsync("192.168.1.50", 41233);
+
+        Assert.Equal("SM-S918B", d.Name);
+    }
+
     [Fact]
     public async Task Explains_what_to_check_when_the_phone_is_gone()
     {

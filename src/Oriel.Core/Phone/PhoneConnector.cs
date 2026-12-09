@@ -151,21 +151,111 @@ public sealed class PhoneConnector(AdbClient adb, OrielLog log, Func<TimeSpan, C
             }
             if (serial is null)
                 throw new PhoneNotReachableException(
-                    "No phone found.\n\n" +
-                    "- Turn on Settings > Developer options > Wireless debugging.\n" +
-                    "- Pair this PC once: 'Pair device with pairing code', then run\n" +
-                    "  adb pair <ip>:<port> <code>\n" +
-                    "- Or plug the phone in with USB and allow debugging.");
+                    "No paired phone found. Turn on Settings > Developer options > Wireless debugging, then pair " +
+                    "it with the pairing code above. Or plug the phone in with USB and allow debugging.");
 
-            var hw = await adb.GetPropAsync(serial, "ro.serialno", ct).ConfigureAwait(false);
-            var model = await adb.GetPropAsync(serial, "ro.product.model", ct).ConfigureAwait(false);
-            var ip = await adb.GetPhoneIpAsync(serial, ct).ConfigureAwait(false);
-            log.Info($"Detected {model} ({hw}) at {ip ?? "unknown IP"}");
-            return new DeviceConfig { Name = model, Serial = hw, Ip = ip, Port = 5555, AutoTcpip = true };
+            return await ReadDeviceAsync(serial, fallbackIp: null, ct).ConfigureAwait(false);
         }
         finally
         {
             _gate.Release();
         }
     }
+
+    /// <summary>
+    /// First-run setup with Wireless debugging > Pair device with pairing code: <c>adb pair</c>, then finds the
+    /// phone's connection port (not the pairing port) over mDNS and reads what the config needs from it.
+    /// </summary>
+    /// <exception cref="PairingException">Pairing failed, or it worked but the connection port wasn't found
+    /// (<see cref="PairingException.Paired"/>): then ask for it and call <see cref="ConnectNewAsync"/>.</exception>
+    public async Task<DeviceConfig> PairAsync(string host, int pairingPort, string code, CancellationToken ct = default)
+    {
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var address = $"{host}:{pairingPort}";
+            var r = await adb.RunAsync(["pair", address, code], TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
+            var (paired, guid) = AdbParsers.ParsePairResult(r.Output);
+            if (!paired) throw new PairingException(PairFailedMessage(address, r.Output), paired: false);
+            log.Info($"Paired with {address}");
+
+            // adb connects to paired phones it sees over mDNS by itself, usually within a second or two.
+            for (var attempt = 0; attempt < PairSearchAttempts; attempt++)
+            {
+                if (attempt > 0) await _delay(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
+                if (await FindPairedAsync(host, guid, ct).ConfigureAwait(false) is { } serial)
+                    return await ReadDeviceAsync(serial, host, ct).ConfigureAwait(false);
+            }
+            throw new PairingException(
+                "Paired, but the phone's connection port wasn't found on the network. Enter the port shown under " +
+                "'IP address & Port' on the Wireless debugging screen (not the pairing port).", paired: true);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    internal const int PairSearchAttempts = 10;
+
+    /// <summary>Setup by address, when mDNS doesn't work on this network: the phone must already be paired.</summary>
+    /// <exception cref="PhoneNotReachableException"/>
+    public async Task<DeviceConfig> ConnectNewAsync(string host, int port, CancellationToken ct = default)
+    {
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var address = $"{host}:{port}";
+            if (!await adb.ConnectAsync(address, ct).ConfigureAwait(false))
+                throw new PhoneNotReachableException(
+                    $"Could not connect to {address}. Check the port under 'IP address & Port' on the Wireless " +
+                    "debugging screen: it changes every time wireless debugging is turned on.");
+            return await ReadDeviceAsync(address, host, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>The paired phone, already connected by adb or advertised over mDNS (then connected here).</summary>
+    private async Task<string?> FindPairedAsync(string host, string? guid, CancellationToken ct)
+    {
+        bool IsPairedPhone(string name, string address) =>
+            (guid is not null && name.StartsWith(guid, StringComparison.OrdinalIgnoreCase)) || AdbParsers.HostOf(address) == host;
+
+        var known = (await adb.GetDevicesAsync(ct).ConfigureAwait(false))
+            .FirstOrDefault(d => d.IsOnline && IsPairedPhone(d.Serial, d.Serial));
+        if (known is not null) return known.Serial;
+
+        var svc = (await adb.GetMdnsServicesAsync(ct).ConfigureAwait(false))
+            .FirstOrDefault(s => s.Type == AdbParsers.TlsConnectService && IsPairedPhone(s.Name, s.Address));
+        return svc is not null && await adb.ConnectAsync(svc.Address, ct).ConfigureAwait(false) ? svc.Address : null;
+    }
+
+    private async Task<DeviceConfig> ReadDeviceAsync(string serial, string? fallbackIp, CancellationToken ct)
+    {
+        var hw = await adb.GetPropAsync(serial, "ro.serialno", ct).ConfigureAwait(false);
+        var model = await adb.GetPropAsync(serial, "ro.product.model", ct).ConfigureAwait(false);
+        var name = await adb.GetDeviceNameAsync(serial, ct).ConfigureAwait(false) ?? model;
+        var ip = await adb.GetPhoneIpAsync(serial, ct).ConfigureAwait(false) ?? fallbackIp;
+        log.Info($"Detected {name} ({model}, {hw}) at {ip ?? "unknown IP"}");
+        return new DeviceConfig { Name = name, Serial = hw, Ip = ip, Port = 5555, AutoTcpip = true };
+    }
+
+    private static string PairFailedMessage(string address, string output)
+    {
+        if (output.Contains("Wrong password", StringComparison.OrdinalIgnoreCase))
+            return "Wrong pairing code, or the pairing dialog on the phone was closed. Open 'Pair device with pairing code' " +
+                   "again and enter the new code.";
+        var detail = output.Trim();
+        return $"Could not pair with {address}. Check the IP address and port in the phone's pairing dialog, and that the " +
+               "PC and phone are on the same Wi-Fi." + (detail.Length > 0 ? $"\n\nadb: {detail}" : "");
+    }
+}
+
+/// <param name="paired">True when pairing worked but the phone's connection port wasn't found.</param>
+public sealed class PairingException(string message, bool paired) : Exception(message)
+{
+    public bool Paired { get; } = paired;
 }

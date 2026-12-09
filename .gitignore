@@ -9,3 +9,6 @@ bin/
 obj/
 *.user
 .vs/
+
+# Installer build output (installer\build.ps1)
+artifacts/

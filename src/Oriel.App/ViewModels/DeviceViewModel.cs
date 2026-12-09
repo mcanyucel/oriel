@@ -28,7 +28,6 @@ public sealed partial class DeviceViewModel(MainViewModel main) : ViewModelBase
     [ObservableProperty] public partial bool IsAvailable { get; set; }
     [ObservableProperty] public partial string? ConnectionText { get; set; }
     [ObservableProperty] public partial string? ErrorText { get; set; }
-    [ObservableProperty] public partial string? SetupError { get; set; }
 
     [ObservableProperty] public partial bool HasHealth { get; set; }
     [ObservableProperty] public partial string? ThrottleText { get; set; }
@@ -92,8 +91,7 @@ public sealed partial class DeviceViewModel(MainViewModel main) : ViewModelBase
         {
             PhoneState.Disconnected => (monitor!.LastError ?? "Not connected.") + "\n\nRetrying every 15 s.",
             PhoneState.NotConfigured =>
-                "Pair the phone with this PC once (Settings > Developer options > Wireless debugging), " +
-                "or plug it in with USB and allow debugging. Then click Set up phone.",
+                "Click Set up phone to pair your phone with this PC over Wi-Fi. It takes a minute, once per PC.",
             _ => null,
         };
 
@@ -171,8 +169,9 @@ public sealed partial class DeviceViewModel(MainViewModel main) : ViewModelBase
     [RelayCommand]
     private Task Wake() => main.Monitor?.WakeAsync() ?? Task.CompletedTask;
 
+    /// <summary>Set up phone (first run) / Pair again (when it stays unreachable, e.g. pairing revoked).</summary>
     [RelayCommand]
-    private Task Detect() => main.DetectPhoneAsync();
+    private void SetUp() => main.SetUpPhone();
 
     [RelayCommand]
     private void SaveIp()

@@ -24,11 +24,17 @@ public static partial class ToolLocator
     public static ToolPaths Locate(OrielConfig config)
     {
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
 
+        // winget puts a link in WinGet\Links when it may create symlinks (Developer Mode or admin). Otherwise it adds
+        // the package folder to PATH, which a process started before the install (or by the installer) doesn't see.
         var scrcpy = FirstExisting(
             config.ScrcpyPath,
             FindOnPath(Exe("scrcpy")),
-            Path.Combine(localAppData, "Microsoft", "WinGet", "Links", Exe("scrcpy")))
+            Path.Combine(localAppData, "Microsoft", "WinGet", "Links", Exe("scrcpy")),
+            Path.Combine(programFiles, "WinGet", "Links", Exe("scrcpy")),
+            FindInWinGetPackages(Path.Combine(localAppData, "Microsoft", "WinGet", "Packages")),
+            FindInWinGetPackages(Path.Combine(programFiles, "WinGet", "Packages")))
             ?? throw new ToolNotFoundException("scrcpy not found. Install it (winget install Genymobile.scrcpy), or set \"scrcpyPath\" in profiles.json.");
 
         var adb = FirstExisting(
@@ -78,11 +84,40 @@ public static partial class ToolLocator
     private static string? FirstExisting(params string?[] candidates) =>
         candidates.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c) && File.Exists(c));
 
-    private static string? FindOnPath(string exe) =>
-        (Environment.GetEnvironmentVariable("PATH") ?? "")
-            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(dir => Path.Combine(dir, exe))
+    /// <summary>
+    /// This process's PATH, then (Windows) the user's and machine's PATH as they are now in the registry, so tools
+    /// installed after Oriel started are found without restarting it.
+    /// </summary>
+    private static string? FindOnPath(string exe)
+    {
+        var paths = new List<string?> { Environment.GetEnvironmentVariable("PATH") };
+        if (OperatingSystem.IsWindows())
+        {
+            paths.Add(Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.User));
+            paths.Add(Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.Machine));
+        }
+        return paths
+            .SelectMany(p => (p ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .Select(dir => Path.Combine(Environment.ExpandEnvironmentVariables(dir.Trim('"')), exe))
             .FirstOrDefault(File.Exists);
+    }
+
+    /// <summary>scrcpy.exe in winget's package folder (<c>Genymobile.scrcpy_*\scrcpy-win64-v*\</c>), newest first.</summary>
+    private static string? FindInWinGetPackages(string packagesDir)
+    {
+        try
+        {
+            if (!Directory.Exists(packagesDir)) return null;
+            return Directory.EnumerateDirectories(packagesDir, "Genymobile.scrcpy_*")
+                .SelectMany(d => Directory.EnumerateFiles(d, Exe("scrcpy"), SearchOption.AllDirectories))
+                .OrderByDescending(File.GetLastWriteTimeUtc)
+                .FirstOrDefault();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 
     [GeneratedRegex(@"scrcpy (\d+\.\d+(?:\.\d+)?)")]
     private static partial Regex VersionLine();

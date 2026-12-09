@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Oriel: a lit bay window (oriel) on a dusk-blue tile. Source of oriel.ico; run make-icon.ps1 after editing. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4F46E5"/>
+      <stop offset="1" stop-color="#1E2A78"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE9A8"/>
+      <stop offset="1" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#sky)"/>
+  <!-- frame -->
+  <path d="M70,172 V92 A58,58 0 0 1 186,92 V172 Z" fill="#FFFFFF"/>
+  <!-- lit glass -->
+  <path d="M82,164 V92 A46,46 0 0 1 174,92 V164 Z" fill="url(#glow)"/>
+  <!-- mullions -->
+  <rect x="123" y="44" width="10" height="122" fill="#FFFFFF"/>
+  <rect x="80" y="104" width="96" height="10" fill="#FFFFFF"/>
+  <!-- sill and corbel -->
+  <rect x="56" y="170" width="144" height="18" rx="5" fill="#FFFFFF"/>
+  <path d="M74,188 H182 L150,222 H106 Z" fill="#FFFFFF" fill-opacity="0.85"/>
+</svg>

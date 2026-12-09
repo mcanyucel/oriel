@@ -31,6 +31,17 @@ public static partial class AdbParsers
         return m.Success ? m.Groups[1].Value : null;
     }
 
+    /// <summary>
+    /// <c>adb pair</c> output. Success: <c>Successfully paired to 192.168.1.50:37099 [guid=adb-R5CW...-aB12cD]</c>;
+    /// the guid is the name the phone then advertises its connection port under (mDNS).
+    /// Failures start with <c>Failed:</c> or <c>error:</c>.
+    /// </summary>
+    public static (bool Paired, string? Guid) ParsePairResult(string output)
+    {
+        var m = Paired().Match(output);
+        return m.Success ? (true, m.Groups[1].Success ? m.Groups[1].Value : null) : (false, null);
+    }
+
     /// <summary>The host part of <c>ip:port</c>.</summary>
     public static string HostOf(string address)
     {
@@ -43,6 +54,9 @@ public static partial class AdbParsers
 
     [GeneratedRegex(@"^(\S+)\s+(_adb[\w-]*\._tcp)\.?\s+(\S+:\d+)\s*$", RegexOptions.Multiline)]
     private static partial Regex MdnsLine();
+
+    [GeneratedRegex(@"^Successfully paired to \S+(?:\s+\[guid=([^\]\s]+)\])?", RegexOptions.Multiline)]
+    private static partial Regex Paired();
 
     [GeneratedRegex(@"inet (\d+\.\d+\.\d+\.\d+)")]
     private static partial Regex Inet();

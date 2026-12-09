@@ -4,7 +4,7 @@
         xmlns:v="using:Oriel.App.Views"
         x:Class="Oriel.App.Views.MainWindow"
         x:DataType="vm:MainViewModel"
-        Icon="/Assets/avalonia-logo.ico"
+        Icon="/Assets/oriel.ico"
         Title="Oriel"
         Width="1060" Height="720" MinWidth="780" MinHeight="520"
         Background="{DynamicResource WindowBg}">
@@ -16,6 +16,9 @@
         <DataTemplate DataType="vm:ProfileEditorViewModel">
             <v:ProfileEditorView />
         </DataTemplate>
+        <DataTemplate DataType="vm:PairPhoneViewModel">
+            <v:PairPhoneView />
+        </DataTemplate>
     </Window.DataTemplates>
 
     <Panel>
@@ -24,7 +27,12 @@
             <!-- Startup problems (no scrcpy/adb, unreadable config) -->
             <Border Classes="banner bad" Margin="0,0,0,12"
                     IsVisible="{Binding StartupError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                <SelectableTextBlock Text="{Binding StartupError}" TextWrapping="Wrap" />
+                <Grid ColumnDefinitions="*,Auto">
+                    <SelectableTextBlock Text="{Binding StartupError}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Classes="small" Margin="12,0,0,0" Content="Check again"
+                            Command="{Binding RetryToolsCommand}" IsVisible="{Binding CanRetryTools}"
+                            ToolTip.Tip="Looks for scrcpy and adb again, e.g. after installing scrcpy. No restart needed." />
+                </Grid>
             </Border>
 
             <!-- Phone -->
@@ -44,9 +52,12 @@
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
                                 IsEnabled="{Binding IsAvailable}">
-                        <Button Classes="accent" Content="Set up phone" Command="{Binding DetectCommand}"
+                        <Button Classes="accent" Content="Set up phone" Command="{Binding SetUpCommand}"
                                 IsVisible="{Binding IsNotConfigured}"
-                                ToolTip.Tip="Finds a paired phone (wireless debugging or USB) and saves it to the config." />
+                                ToolTip.Tip="Pairs the phone with this PC (wireless debugging pairing code) and saves it to the config." />
+                        <Button Content="Pair again…" Command="{Binding SetUpCommand}"
+                                IsVisible="{Binding IsOffline}"
+                                ToolTip.Tip="For a new phone, a new PC, or after 'Revoke debugging authorizations' on the phone." />
                         <Button Content="Reconnect" Command="{Binding ReconnectCommand}"
                                 IsVisible="{Binding !IsNotConfigured}"
                                 ToolTip.Tip="Check the connection now instead of waiting for the next try." />
@@ -145,8 +156,6 @@
                         <SelectableTextBlock Classes="muted" Margin="0,10,0,0" TextWrapping="Wrap" FontSize="13"
                                              Text="{Binding ErrorText}"
                                              IsVisible="{Binding ErrorText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                        <SelectableTextBlock Classes="error" Text="{Binding SetupError}"
-                                             IsVisible="{Binding SetupError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         <Border Classes="banner" Margin="0,4,0,0"
                                 IsVisible="{Binding IpHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                             <Grid ColumnDefinitions="*,Auto">

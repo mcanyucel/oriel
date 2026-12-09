@@ -43,6 +43,17 @@ public class ParserTests
         Assert.Equal("10.0.0.2", AdbParsers.HostOf("10.0.0.2:5555"));
     }
 
+    [Theory]
+    [InlineData("Successfully paired to 192.168.1.50:37099 [guid=adb-R5CW000XXXX-aB12cD]", true, "adb-R5CW000XXXX-aB12cD")]
+    [InlineData("Successfully paired to 192.168.1.50:37099", true, null)]
+    [InlineData("Failed: Wrong password or connection was dropped.", false, null)]
+    [InlineData("Failed: Successfully paired but server returned unknown response=3", false, null)]
+    [InlineData("error: protocol fault (couldn't read status): connection reset", false, null)]
+    public void Parses_adb_pair(string output, bool paired, string? guid)
+    {
+        Assert.Equal((paired, guid), AdbParsers.ParsePairResult(output));
+    }
+
     private const string Thermal = """
         IsStatusOverride: false
         ThermalEventListeners:

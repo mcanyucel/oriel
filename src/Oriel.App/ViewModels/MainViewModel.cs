@@ -18,11 +18,12 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     private static readonly OrielConfig EmptyConfig = new();
 
     private readonly ConfigStore? _store;
-    private readonly ToolPaths? _tools;
-    private readonly AdbClient? _adb;
-    private readonly PhoneConnector? _connector;
-    private readonly ConnectionMonitor? _monitor;
-    private readonly SessionManager? _sessions;
+    // Set once scrcpy and adb are found: at startup, or later by "Check again".
+    private ToolPaths? _tools;
+    private AdbClient? _adb;
+    private PhoneConnector? _connector;
+    private ConnectionMonitor? _monitor;
+    private SessionManager? _sessions;
     private readonly DispatcherTimer _clock;
     private readonly Queue<string> _logLines = new();
 
@@ -38,28 +39,14 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
             ConfigPath = _store.FilePath;
             if (_store.ImportedFrom is { } from)
                 Log.Info($"Copied the scripts' config from {from} to {_store.FilePath}. The scripts use this copy from now on.");
-            _tools = ToolLocator.Locate(_store.Config);
         }
         catch (Exception e)
         {
-            StartupError = _store is null ? $"Could not read {ConfigStore.DefaultPath}:\n{e.Message}" : e.Message;
+            StartupError = $"Could not read {ConfigStore.DefaultPath}:\n{e.Message}";
             Log.Info($"ERROR: {StartupError}");
         }
 
-        if (_tools is not null)
-        {
-            _adb = new AdbClient(new AdbProcessRunner(_tools.Adb));
-            _connector = new PhoneConnector(_adb, Log);
-            _monitor = new ConnectionMonitor(() => Config, _connector, _adb, Log);
-            _monitor.Changed += () => Ui(RefreshDevice);
-            _sessions = new SessionManager(() => Config, _tools, _connector, _adb, Log);
-            _sessions.SessionAdded += s => Ui(() => OnSessionAdded(s));
-            _sessions.SessionChanged += s => Ui(() => OnSessionChanged(s));
-            _sessions.SessionRemoved += s => Ui(() => OnSessionRemoved(s));
-            ToolsText = $"adb {_tools.Adb}";
-            _ = CheckScrcpyAsync(_tools.Scrcpy);
-            _monitor.Start();
-        }
+        if (_store is not null) StartTools();
 
         RebuildProfiles();
         RefreshDevice();
@@ -78,6 +65,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     public string ConfigPath { get; } = ConfigStore.DefaultPath;
 
     [ObservableProperty] public partial string? StartupError { get; set; }
+    /// <summary>scrcpy or adb is missing: offer "Check again" (e.g. after installing scrcpy with winget).</summary>
+    [ObservableProperty] public partial bool CanRetryTools { get; set; }
     [ObservableProperty] public partial string? Notice { get; set; }
     [ObservableProperty] public partial string ToolsText { get; set; } = "";
     [ObservableProperty] public partial string LogText { get; set; } = "";
@@ -91,6 +80,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
     public bool HasPanel => Panel is not null;
     public bool CanUsePhone => _sessions is not null;
+
+    internal PhoneConnector? Connector => _connector;
     public bool HasActiveSessions => _sessions?.HasActiveSessions ?? false;
 
     /// <summary>Raised once the window may really close (after the quit confirmation).</summary>
@@ -98,6 +89,48 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
     internal OrielConfig Config => _store?.Config ?? EmptyConfig;
     internal ConnectionMonitor? Monitor => _monitor;
+
+    // ------------------------------------------------------------ tools
+
+    private void StartTools()
+    {
+        try
+        {
+            _tools = ToolLocator.Locate(Config);
+        }
+        catch (ToolNotFoundException e)
+        {
+            StartupError = e.Message;
+            CanRetryTools = true;
+            Log.Info($"ERROR: {e.Message}");
+            return;
+        }
+
+        StartupError = null;
+        CanRetryTools = false;
+        _adb = new AdbClient(new AdbProcessRunner(_tools.Adb));
+        _connector = new PhoneConnector(_adb, Log);
+        _monitor = new ConnectionMonitor(() => Config, _connector, _adb, Log);
+        _monitor.Changed += () => Ui(RefreshDevice);
+        _sessions = new SessionManager(() => Config, _tools, _connector, _adb, Log);
+        _sessions.SessionAdded += s => Ui(() => OnSessionAdded(s));
+        _sessions.SessionChanged += s => Ui(() => OnSessionChanged(s));
+        _sessions.SessionRemoved += s => Ui(() => OnSessionRemoved(s));
+        ToolsText = $"adb {_tools.Adb}";
+        _ = CheckScrcpyAsync(_tools.Scrcpy);
+        _monitor.Start();
+        OnPropertyChanged(nameof(CanUsePhone));
+    }
+
+    /// <summary>"Check again" after installing scrcpy: no restart needed (the locator reads the current PATH).</summary>
+    [RelayCommand]
+    private void RetryTools()
+    {
+        StartTools();
+        if (_tools is null) return;
+        Log.Info($"Found scrcpy at {_tools.Scrcpy}");
+        RefreshDevice();
+    }
 
     // ------------------------------------------------------------ apps
 
@@ -227,26 +260,25 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
     private void RefreshDevice() => Device.Update(_monitor, Config, HasActiveSessions);
 
-    internal async Task DetectPhoneAsync()
+    /// <summary>Opens the pairing panel (first run, or a phone that lost its pairing).</summary>
+    internal void SetUpPhone()
     {
-        if (_connector is null) return;
-        try
-        {
-            var found = await _connector.DetectAsync();
-            var device = Config.Device;
-            device.Serial = found.Serial;
-            device.Ip = found.Ip;
-            if (string.IsNullOrWhiteSpace(device.Name)) device.Name = found.Name;
-            device.Port ??= found.Port;
-            device.AutoTcpip ??= found.AutoTcpip;
-            Device.SetupError = null;
-            TrySaveConfig();
-            _monitor?.Kick();
-        }
-        catch (Exception e)
-        {
-            Device.SetupError = e.Message;
-        }
+        if (_connector is not null) Panel = new PairPhoneViewModel(this, _connector, Config.Device.Ip);
+    }
+
+    /// <summary>Saves a phone found by pairing or detection, and connects to it.</summary>
+    internal void UseNewPhone(DeviceConfig found)
+    {
+        var device = Config.Device;
+        var samePhone = string.Equals(device.Serial, found.Serial, StringComparison.OrdinalIgnoreCase);
+        device.Serial = found.Serial;
+        device.Ip = found.Ip;
+        if (!samePhone || string.IsNullOrWhiteSpace(device.Name)) device.Name = found.Name;
+        device.Port ??= found.Port;
+        device.AutoTcpip ??= found.AutoTcpip;
+        if (TrySaveConfig()) Log.Info($"Saved {found.Name} ({found.Serial}) as the phone");
+        Panel = null;
+        _monitor?.Kick();
         RefreshDevice();
     }
 

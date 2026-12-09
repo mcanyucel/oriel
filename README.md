@@ -14,15 +14,28 @@ PowerShell scripts proved out. The scripts and their Start menu shortcuts keep w
 - scrcpy 3.0+ (`winget install Genymobile.scrcpy`)
 - Android platform-tools (optional; if present, its adb is used so Android Studio and scrcpy share one adb server.
   Otherwise the adb that ships with scrcpy is used.)
-- Phone with Developer options > **Wireless debugging** enabled and paired with this PC once
+- Phone with Developer options > **Wireless debugging** enabled and paired with this PC once (the app's
+  **Set up phone** does the pairing)
 
 ## The app
 
 ```
 dotnet run --project src/Oriel.App
 dotnet publish src/Oriel.App -c Release -r win-x64     # single native exe (Native AOT)
+installer\build.ps1                                    # artifacts\Oriel-<version>-setup.exe
 ```
 
+**Installer** (Inno Setup 6.6+, `installer/oriel.iss`): installs per user without an admin prompt (or for all users),
+adds a Start menu entry and optionally a desktop one, and offers to install scrcpy with winget on its last page when
+it can't find it (if Oriel still says scrcpy is missing, **Check again** finds it without a restart). Upgrades and
+the uninstaller ask to close Oriel first. Uninstalling keeps the config and logs.
+The version comes from `<Version>` in `src/Oriel.App/Oriel.App.csproj`. The icon's source is
+`src/Oriel.App/Assets/oriel.svg`; `make-icon.ps1` next to it rebuilds the `.ico` and the installer images
+(needs Inkscape and ImageMagick).
+
+- **Set up phone** (first run): enter the IP, port and code from the phone's *Wireless debugging > Pair device with
+  pairing code* and Oriel pairs and connects; no `adb pair` / `adb connect` by hand. If the network hides the phone
+  (no mDNS), it asks for the connection port too. **Pair again…** shows when the phone stays unreachable.
 - **Phone bar**: connects by itself and reconnects after drops, using the same order as the scripts (below).
   It shows the connection, throttling status, temperatures and battery, and offers to save the phone's new IP
   when it moved. If the phone falls asleep while app windows are open (they turn black), **Wake phone** wakes it.

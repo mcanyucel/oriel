@@ -1,0 +1,64 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Oriel.App.ViewModels"
+             x:Class="Oriel.App.Views.PairPhoneView"
+             x:DataType="vm:PairPhoneViewModel">
+    <Grid RowDefinitions="Auto,*">
+        <Grid ColumnDefinitions="*,Auto" Margin="22,18,22,6">
+            <TextBlock Classes="h1" Text="Set up phone" />
+            <Button Grid.Column="1" Classes="link" Content="Close" Command="{Binding CloseCommand}" />
+        </Grid>
+
+        <ScrollViewer Grid.Row="1">
+            <StackPanel Margin="22,0,22,18" Spacing="6">
+                <TextBlock TextWrapping="Wrap" Margin="0,4,0,0">
+                    On the phone, open <Bold>Settings › Developer options › Wireless debugging</Bold>, turn it on,
+                    and tap <Bold>Pair device with pairing code</Bold>. Enter what it shows:
+                </TextBlock>
+                <TextBlock Classes="muted" TextWrapping="Wrap" FontSize="12"
+                           Text="No Developer options? In Settings › About phone, tap Build number 7 times (Samsung: About phone › Software information)." />
+
+                <TextBlock Classes="section" Text="PAIRING" />
+                <Grid ColumnDefinitions="*,12,110" RowDefinitions="Auto,Auto">
+                    <TextBlock Text="IP address" />
+                    <TextBlock Grid.Column="2" Text="Port" />
+                    <TextBox Grid.Row="1" Text="{Binding Host}" PlaceholderText="192.168.1.50" Margin="0,4,0,0" />
+                    <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding PairingPort}" PlaceholderText="37099"
+                             MaxLength="5" Margin="0,4,0,0" />
+                </Grid>
+                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                           Text="Pasting 192.168.1.50:37099 into the IP box fills both." />
+                <TextBlock Text="Wi-Fi pairing code" Margin="0,6,0,0" />
+                <TextBox Text="{Binding Code}" PlaceholderText="6 digits" MaxLength="7" Width="140"
+                         HorizontalAlignment="Left" FontFamily="Cascadia Mono, Consolas, monospace" />
+                <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
+                    <Button Classes="accent" Content="Pair" IsDefault="True" Command="{Binding PairCommand}" MinWidth="90"
+                            HorizontalContentAlignment="Center" />
+                    <TextBlock Classes="muted" Text="{Binding Status}" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <!-- Paired, but mDNS didn't find the phone (some routers block it) -->
+                <StackPanel Spacing="6" IsVisible="{Binding NeedsConnectPort}">
+                    <TextBlock Classes="section" Text="CONNECTION PORT" />
+                    <TextBlock TextWrapping="Wrap"
+                               Text="Back on the Wireless debugging screen, 'IP address &amp; Port' shows another port. Enter that one:" />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <TextBox Text="{Binding ConnectPort}" PlaceholderText="41233" MaxLength="5" Width="110" />
+                        <Button Classes="accent" Content="Connect" Command="{Binding ConnectCommand}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <SelectableTextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                     IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+                <TextBlock Classes="section" Text="ALREADY PAIRED?" />
+                <TextBlock TextWrapping="Wrap"
+                           Text="If this PC was paired before (for example with adb pair), or the phone is plugged in with USB and allows debugging, Oriel can find it without a code." />
+                <Button Content="Find paired phone" Command="{Binding DetectCommand}" HorizontalAlignment="Left" />
+
+                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,12,0,0"
+                           Text="Pairing is needed once per PC; the phone lists it under Paired devices. Oriel then switches the phone to a fixed port (5555), so it reconnects by itself after drops." />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>
