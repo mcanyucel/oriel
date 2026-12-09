@@ -45,7 +45,7 @@ WizardImageFileDynamicDark=wizard-panel-164.png,wizard-panel-328.png
 Compression=lzma2/ultra64
 SolidCompression=yes
 ; Upgrading or uninstalling while Oriel runs: ask to close it first. The app holds this mutex
-; (Program.RunningMutexName); the uninstaller only checks the mutex, not files in use.
+; (SingleInstance.MutexName); the uninstaller only checks the mutex, not files in use.
 AppMutex=Oriel.Running
 CloseApplications=yes
 RestartApplications=no

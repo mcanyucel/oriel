@@ -74,7 +74,7 @@ wakefulness), the IP-changed hint, app picker (incl. sleeping apps), profile edi
 15 min after drops, sleep the phone after the last window if locked), a "Wake phone" button while windows are black,
 and quit confirmation while windows are open.
 
-Not yet: tray, single instance + IPC, shortcuts pointing at the app, QR pairing, window position memory,
+Not yet: tray, shortcuts pointing at the app, QR pairing, window position memory,
 `adb tcpip` as an explicit opt-in toggle (still the scripts' `autoTcpip`), bundled scrcpy/adb.
 
 Done since: app icon (a lit oriel window) and an Inno Setup installer (`installer/`), per user by default; scrcpy is
@@ -82,6 +82,8 @@ not bundled but offered through winget when missing. Pairing with a code from th
 connection port only when mDNS doesn't find the phone), and "Check again" for scrcpy: a winget install without
 Developer Mode adds scrcpy's folder to PATH instead of a link, which processes started earlier don't see, so the
 locator also reads PATH from the registry and searches winget's package folder.
+Single instance: starting Oriel again brings the running window to the front (named mutex `Oriel.Running`, which
+is also the installer's AppMutex, plus an `Oriel.Activate` event).
 
 ## Core features (v1)
 

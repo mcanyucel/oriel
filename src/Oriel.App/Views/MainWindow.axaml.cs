@@ -15,6 +15,15 @@ public partial class MainWindow : Window
 
     private MainViewModel? Vm => DataContext as MainViewModel;
 
+    /// <summary>Oriel was started again: show this window instead (restored if minimized).</summary>
+    public void BringToFront()
+    {
+        Show();
+        if (TryGetPlatformHandle()?.Handle is { } hwnd && hwnd != 0 && NativeWindows.Focus(hwnd)) return;
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+    }
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);

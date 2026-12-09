@@ -5,17 +5,18 @@ namespace Oriel.App;
 
 sealed class Program
 {
+    /// <summary>This process's hold on being the one Oriel (see <see cref="SingleInstance"/>).</summary>
+    internal static SingleInstance? Instance { get; private set; }
+
     // Initialization code. Don't use any Avalonia, third-party APIs or any
     // SynchronizationContext-reliant code before AppMain is called: things aren't initialized
     // yet and stuff might break.
-    // Held while Oriel runs, so the installer and uninstaller can ask to close it first (AppMutex in
-    // installer/oriel.iss: keep the names in sync). Not a single-instance lock.
-    public const string RunningMutexName = "Oriel.Running";
-
     [STAThread]
     public static void Main(string[] args)
     {
-        using var running = new Mutex(false, RunningMutexName);
+        // Already running: that one comes to the front instead.
+        using var instance = Instance = SingleInstance.Acquire();
+        if (instance is null) return;
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 

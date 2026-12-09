@@ -16,8 +16,10 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var vm = new MainViewModel(desktop.Args ?? []);
-            desktop.MainWindow = new MainWindow { DataContext = vm };
+            var window = new MainWindow { DataContext = vm };
+            desktop.MainWindow = window;
             desktop.Exit += (_, _) => vm.Dispose();
+            Program.Instance?.Listen(window.BringToFront);
         }
 
         base.OnFrameworkInitializationCompleted();
