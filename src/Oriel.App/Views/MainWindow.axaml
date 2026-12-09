@@ -276,7 +276,12 @@
                             <Button Grid.Column="1" Classes="link" Content="Dismiss" Command="{Binding DismissNoticeCommand}" />
                         </Grid>
                     </Border>
-                    <TextBlock Classes="muted" Text="{Binding ToolsText}" TextTrimming="CharacterEllipsis" />
+                    <Grid ColumnDefinitions="Auto,*">
+                        <TextBlock Classes="muted" Text="{Binding VersionText}" ToolTip.Tip="{Binding FullVersion}" />
+                        <TextBlock Grid.Column="1" Classes="muted" Text="{Binding ToolsText, StringFormat='{} · {0}'}"
+                                   TextTrimming="CharacterEllipsis"
+                                   IsVisible="{Binding ToolsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </Grid>
                 </StackPanel>
                 <Button Grid.Column="1" Classes="link" VerticalAlignment="Bottom" Content="Open config folder"
                         Command="{Binding OpenConfigFolderCommand}" ToolTip.Tip="{Binding ConfigPath}" />

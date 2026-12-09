@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System.Collections.ObjectModel;
+using System.Reflection;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -69,6 +70,13 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty] public partial bool CanRetryTools { get; set; }
     [ObservableProperty] public partial string? Notice { get; set; }
     [ObservableProperty] public partial string ToolsText { get; set; } = "";
+
+    /// <summary>The build's full version: &lt;Version&gt; from the csproj, plus the git commit it was built from.</summary>
+    public string FullVersion { get; } =
+        typeof(MainViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
+
+    /// <summary>"Oriel 0.1.2", for the footer.</summary>
+    public string VersionText => $"Oriel {FullVersion.Split('+')[0]}";
     [ObservableProperty] public partial string LogText { get; set; } = "";
     [ObservableProperty] public partial bool HasProfiles { get; set; }
     [ObservableProperty] public partial bool HasSessions { get; set; }
