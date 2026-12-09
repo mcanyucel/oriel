@@ -256,6 +256,51 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         foreach (var p in Profiles) p.IsRunning = _sessions?.FindActive(p.Profile.Id) is not null;
     }
 
+    // ------------------------------------------------------------ waking the phone
+
+    private static readonly TimeSpan WindowWakeInterval = TimeSpan.FromSeconds(2);
+    private DateTimeOffset _lastWindowWake;
+    private bool _waking;
+
+    /// <summary>"Wake phone": keeps the phone's screen dark if any open window was launched with "turn screen off".</summary>
+    internal Task WakePhoneAsync() =>
+        WakeAsync(_sessions?.Sessions.Any(s => s.IsActive && TurnsScreenOff(s)) ?? false);
+
+    /// <summary>
+    /// Another app's window came to the front or was clicked (<see cref="WindowActivityHook"/>). If it is an app
+    /// window and the phone fell asleep (black window), wake it: scrcpy's own MOD+p no longer does (scrcpy 5).
+    /// Waking only lasts a few seconds unless the window is used, as on the lock screen.
+    /// </summary>
+    internal void OnWindowActivity(int processId)
+    {
+        if (_sessions?.Sessions.FirstOrDefault(s => s.State == SessionState.Running && s.ProcessId == processId)
+            is not { } session) return;
+        // Each click checks the phone over adb: at most one check per interval.
+        if (DateTimeOffset.Now - _lastWindowWake < WindowWakeInterval) return;
+        _lastWindowWake = DateTimeOffset.Now;
+        _ = WakeAsync(TurnsScreenOff(session));
+    }
+
+    private bool TurnsScreenOff(ScrcpySession s) => EffectiveSettings.Resolve(s.Profile, Config.Defaults).TurnScreenOff;
+
+    private async Task WakeAsync(bool keepPanelOff)
+    {
+        if (_monitor is null || _waking) return;
+        _waking = true;
+        try
+        {
+            await _monitor.WakeAsync(keepPanelOff);
+        }
+        catch (Exception e)
+        {
+            Log.Info($"Could not wake the phone: {e.Message}");
+        }
+        finally
+        {
+            _waking = false;
+        }
+    }
+
     // ------------------------------------------------------------ phone
 
     private void RefreshDevice() => Device.Update(_monitor, Config, HasActiveSessions);

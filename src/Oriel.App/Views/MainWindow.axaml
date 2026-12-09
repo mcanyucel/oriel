@@ -146,7 +146,7 @@
                             IsVisible="{Binding IsAsleep}">
                         <Grid ColumnDefinitions="*,Auto">
                             <TextBlock VerticalAlignment="Center" TextWrapping="Wrap"
-                                       Text="The phone is asleep, so app windows show black. Wake it to bring them back (this never toggles it off like the power button does)." />
+                                       Text="The phone is asleep, so app windows show black. Click into a window, or Wake phone, to bring them back. The phone's own screen stays dark." />
                             <Button Grid.Column="1" Classes="small" Margin="12,0,0,0" Content="Wake phone" Command="{Binding WakeCommand}" />
                         </Grid>
                     </Border>

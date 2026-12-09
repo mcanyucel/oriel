@@ -66,11 +66,17 @@ public sealed class ConnectionMonitor : IDisposable
         Kick();
     }
 
-    public async Task WakeAsync()
+    /// <summary>
+    /// Wakes the phone if it is asleep, so black app windows render again (see <see cref="AdbClient.WakeIfAsleepAsync"/>).
+    /// <paramref name="keepPanelOff"/>: an open window was launched with "turn screen off", so keep the phone's screen dark.
+    /// </summary>
+    public async Task<bool> WakeAsync(bool keepPanelOff)
     {
-        if (Connection is not { } c) return;
-        await _adb.WakeAsync(c.Serial).ConfigureAwait(false);
+        if (Connection is not { } c) return false;
+        var woke = await _adb.WakeIfAsleepAsync(c.Serial, keepPanelOff).ConfigureAwait(false);
+        if (woke) _log.Info(keepPanelOff ? "Woke the phone (its screen kept off)" : "Woke the phone");
         Kick(manual: false);
+        return woke;
     }
 
     public void Dispose()

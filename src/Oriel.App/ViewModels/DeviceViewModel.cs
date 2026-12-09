@@ -167,7 +167,7 @@ public sealed partial class DeviceViewModel(MainViewModel main) : ViewModelBase
     private Task Reset() => main.Monitor?.ResetAsync() ?? Task.CompletedTask;
 
     [RelayCommand]
-    private Task Wake() => main.Monitor?.WakeAsync() ?? Task.CompletedTask;
+    private Task Wake() => main.WakePhoneAsync();
 
     /// <summary>Set up phone (first run) / Pair again (when it stays unreachable, e.g. pairing revoked).</summary>
     [RelayCommand]

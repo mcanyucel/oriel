@@ -20,6 +20,7 @@ public partial class App : Application
             desktop.MainWindow = window;
             desktop.Exit += (_, _) => vm.Dispose();
             Program.Instance?.Listen(window.BringToFront);
+            WindowActivityHook.Start(vm.OnWindowActivity);   // clicking a black app window wakes the phone
         }
 
         base.OnFrameworkInitializationCompleted();

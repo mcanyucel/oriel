@@ -38,7 +38,8 @@ The version comes from `<Version>` in `src/Oriel.App/Oriel.App.csproj`. The icon
   (no mDNS), it asks for the connection port too. **Pair again…** shows when the phone stays unreachable.
 - **Phone bar**: connects by itself and reconnects after drops, using the same order as the scripts (below).
   It shows the connection, throttling status, temperatures and battery, and offers to save the phone's new IP
-  when it moved. If the phone falls asleep while app windows are open (they turn black), **Wake phone** wakes it.
+  when it moved. If the phone falls asleep while app windows are open (they turn black), click into a window or
+  click **Wake phone**: Oriel wakes the phone and, for windows launched with `turnScreenOff`, keeps its screen dark.
 - **Apps**: one row per profile. **Open** starts it (or **Show** brings its window forward), **Edit** changes its
   settings. **Add app…** lists the phone's apps, including the ones Samsung has put to sleep, which
   `scrcpy --list-apps` leaves out. They show under their package name with an *asleep* tag, and still open.
@@ -99,7 +100,7 @@ App settings override `defaults`.
 | `audio` | (omits `--no-audio`) | `false`, so audio stays on the phone |
 | `forceRestart` | `--start-app=+pkg` | `false` |
 | `turnScreenOff` | `--turn-screen-off` | `true`: the phone's own screen goes dark but the phone stays awake |
-| `keepActive` | `--keep-active` | `true`: simulated activity so the phone never times out mid-session. `false` = wake on demand: the window goes black a few seconds after your last input; **Alt+P** wakes the phone (don't use right-click, it sends Back) |
+| `keepActive` | `--keep-active` | `true`: simulated activity so the phone never times out mid-session. `false` = wake on demand: the window goes black a few seconds after your last input; click into it to wake the phone (the app does this; scrcpy's Alt+P no longer wakes a dozing phone with scrcpy 5, and right-click sends Back) |
 | `noSystemDecorations` | `--no-vd-system-decorations` | `false` |
 | `alwaysOnTop` | `--always-on-top` | `false` |
 | `imePolicy` | `--display-ime-policy=` | unset (`local` shows the keyboard in the window, `hide` hides it) |

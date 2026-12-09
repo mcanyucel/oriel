@@ -99,6 +99,30 @@ public sealed class AdbClient(ICommandRunner runner)
     public Task WakeAsync(string serial, CancellationToken ct = default) =>
         ShellAsync(serial, "input keyevent KEYCODE_WAKEUP", ct: ct);
 
+    /// <summary>
+    /// Wakes the phone if it is asleep or dozing; does nothing when it is awake. True when it woke it.
+    /// With <paramref name="keepPanelOff"/> the phone's own screen is switched off again right after, as
+    /// scrcpy's --turn-screen-off does at launch: the phone stays awake, so app windows render, but its screen is dark.
+    /// </summary>
+    /// <remarks>
+    /// The virtual display shares the phone's power group (Android ignores scrcpy's own-group flag), so any wake
+    /// lights the panel. <c>cmd display power-off</c> only sticks once the wake has finished: run right after
+    /// KEYCODE_WAKEUP the panel stays on (tested on a Galaxy S23 Ultra, Android 17), so it waits half a second first.
+    /// scrcpy's own MOD+p doesn't help: it never turns the panel off again for --new-display, and with scrcpy 5
+    /// it doesn't wake a dozing phone at all.
+    /// </remarks>
+    public async Task<bool> WakeIfAsleepAsync(string serial, bool keepPanelOff, CancellationToken ct = default)
+    {
+        var wake = "input keyevent KEYCODE_WAKEUP" + (keepPanelOff ? "; sleep 0.5; cmd display power-off 0" : "");
+        var r = await ShellAsync(serial,
+            $"if dumpsys power | grep -q mWakefulness=Awake; then echo {AwakeMarker}; else {wake}; echo {WokeMarker}; fi",
+            TimeSpan.FromSeconds(10), ct).ConfigureAwait(false);
+        return r.Output.Split('\n').Any(l => l.Trim() == WokeMarker);
+    }
+
+    internal const string AwakeMarker = "oriel:awake";
+    internal const string WokeMarker = "oriel:woke";
+
     public Task SleepAsync(string serial, CancellationToken ct = default) =>
         ShellAsync(serial, "input keyevent KEYCODE_SLEEP", TimeSpan.FromSeconds(5), ct);
 
