@@ -40,16 +40,8 @@ The version comes from `<Version>` in `src/Oriel.App/Oriel.App.csproj`. The icon
   It shows the connection, throttling status, temperatures and battery, and offers to save the phone's new IP
   when it moved. If the phone falls asleep while app windows are open (they turn black), click into a window or
   click **Wake phone**: Oriel wakes the phone and, for windows launched with `turnScreenOff`, keeps its screen dark.
-- **Now playing** (in the phone bar): the track, artist, album and app that's playing or paused on the phone, with
-  previous / play-pause / next. It reads `dumpsys media_session` every 3 s and sends keys with
-  `cmd media_session dispatch`, so it works with any player app. **Mini player** opens the same thing as a
-  300 × 64 always-on-top window: drag it anywhere, and it opens there next time.
-  **Install media helper on phone** adds album covers and the track length (with a progress bar). It copies a
-  10 KB helper to `/data/local/tmp/oriel-media.dex`, which Oriel runs with `app_process` once per track, the way
-  scrcpy runs its server, to read them from the player's media session. Nothing is installed as an app, nothing
-  goes online, and nothing is pushed until you click it. **Remove media helper** deletes it. The helper's source is
-  in `phone-helper/`. `phone-helper/build.ps1` rebuilds the committed dex (it needs a JDK and the Android SDK), so
-  building Oriel itself doesn't.
+- **Now playing** (in the phone bar): what the phone is playing, with media buttons and a mini player. See
+  [Now playing](#now-playing) below.
 - **Apps**: one row per profile. **Open** starts it (or **Show** brings its window forward), **Edit** changes its
   settings. **Add app…** lists the phone's apps, including the ones Samsung has put to sleep, which
   `scrcpy --list-apps` leaves out. They show under their package name with an *asleep* tag, and still open.
@@ -61,6 +53,55 @@ the scripts use that copy too. Pass `--config <path>` to use another file. Logs:
 
 Tests: `dotnet test` (parsers, including `dumpsys media_session` and the media helper's output, the scrcpy arguments
 the scripts build, the connect order against a scripted adb).
+
+## Now playing
+
+While the phone is connected, a strip under the phone bar shows what the phone is playing or has paused:
+
+![The phone bar with the now-playing strip: cover, title, artist · album · app, progress, media buttons, Mini player and the ⋯ menu](docs/now-playing.png)
+
+*The album covers are blurred in these screenshots; Oriel shows them sharp.*
+
+- **Track info**: the title, then artist · album · app (Spotify, YouTube Music, a podcast app…). It works with any
+  app that shows media controls on the phone, and shows *Nothing playing* otherwise.
+- **Media buttons**: previous, play/pause and next. A button is greyed out when the app doesn't offer that action,
+  for example *next* on a live stream.
+- **Mini player**: opens the same thing as a small borderless 300 × 64 window, for keeping the music in view
+  while Oriel's main window is in the background. Drag it anywhere; it opens in the same spot next time.
+  Right-click it for **Always on top**, **Open Oriel** and **Close**. It also works with PowerToys' *Always on Top*
+  and Windows' *Show this window on all desktops*.
+
+  ![The mini player: cover, title, artist · album, time and media buttons in a 300 × 64 window](docs/mini-player.png)
+
+- **⋯ menu**: **Mini player always on top**, on by default; the mini player's right-click menu changes the same
+  setting. It is saved as `miniPlayer.alwaysOnTop` in the config, next to the mini player's position.
+
+### Album covers and track length (optional)
+
+Android only shares the cover and track length with apps that have media-control access, which adb alone doesn't
+give Oriel. **Install media helper** copies a 10 KB helper to `/data/local/tmp/oriel-media.dex`. Oriel runs it with
+`app_process` once per track, the way scrcpy runs its server, to read the cover and length from the player's media
+session. With it, the strip and the mini player show:
+
+- the album cover,
+- the track length and a progress bar that moves between polls,
+- titles and artists that contain commas, split correctly. Without the helper, Oriel uses the phone's media
+  notification to settle those.
+
+Nothing is installed as an app, nothing goes online, and nothing is copied to the phone until you click the button.
+**Remove media helper from phone** in the ⋯ menu deletes it; track info and buttons keep working without covers.
+When a new Oriel version ships a newer helper, it replaces the old one on phones that already have it.
+
+### How it works
+
+| What | How |
+|---|---|
+| Track and state | `dumpsys media_session` every 3 s (10 s when nothing's playing). The position is extrapolated from the phone's `/proc/uptime`, so the progress bar moves between polls. |
+| Buttons | `cmd media_session dispatch play\|pause\|next\|previous` |
+| Cover and length | The helper, through the system's media session service, as the adb shell user |
+
+The helper's source is in `phone-helper/`. `phone-helper/build.ps1` rebuilds the committed dex (it needs a JDK and the
+Android SDK), so building Oriel itself doesn't.
 
 ## Setup (scripts)
 
