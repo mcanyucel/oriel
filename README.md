@@ -40,6 +40,16 @@ The version comes from `<Version>` in `src/Oriel.App/Oriel.App.csproj`. The icon
   It shows the connection, throttling status, temperatures and battery, and offers to save the phone's new IP
   when it moved. If the phone falls asleep while app windows are open (they turn black), click into a window or
   click **Wake phone**: Oriel wakes the phone and, for windows launched with `turnScreenOff`, keeps its screen dark.
+- **Now playing** (in the phone bar): the track, artist, album and app that's playing or paused on the phone, with
+  previous / play-pause / next. It reads `dumpsys media_session` every 3 s and sends keys with
+  `cmd media_session dispatch`, so it works with any player app. **Mini player** opens the same thing as a
+  300 × 64 always-on-top window: drag it anywhere, and it opens there next time.
+  **Install media helper on phone** adds album covers and the track length (with a progress bar). It copies a
+  10 KB helper to `/data/local/tmp/oriel-media.dex`, which Oriel runs with `app_process` once per track, the way
+  scrcpy runs its server, to read them from the player's media session. Nothing is installed as an app, nothing
+  goes online, and nothing is pushed until you click it. **Remove media helper** deletes it. The helper's source is
+  in `phone-helper/`. `phone-helper/build.ps1` rebuilds the committed dex (it needs a JDK and the Android SDK), so
+  building Oriel itself doesn't.
 - **Apps**: one row per profile. **Open** starts it (or **Show** brings its window forward), **Edit** changes its
   settings. **Add app…** lists the phone's apps, including the ones Samsung has put to sleep, which
   `scrcpy --list-apps` leaves out. They show under their package name with an *asleep* tag, and still open.
@@ -49,7 +59,8 @@ The version comes from `<Version>` in `src/Oriel.App/Oriel.App.csproj`. The icon
 Config: `%APPDATA%\Oriel\profiles.json`. On its first run the app copies `config\profiles.json` there, and from then on
 the scripts use that copy too. Pass `--config <path>` to use another file. Logs: `%LOCALAPPDATA%\Oriel\logs`.
 
-Tests: `dotnet test` (parsers, the scrcpy arguments the scripts build, the connect order against a scripted adb).
+Tests: `dotnet test` (parsers, including `dumpsys media_session` and the media helper's output, the scrcpy arguments
+the scripts build, the connect order against a scripted adb).
 
 ## Setup (scripts)
 

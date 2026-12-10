@@ -24,6 +24,7 @@
                     <SolidColorBrush x:Key="GaugeWarn" Color="#E8780C" />
                     <SolidColorBrush x:Key="GaugeBad" Color="#D93A3A" />
                     <SolidColorBrush x:Key="GaugeOutline" Color="#8C8C97" />
+                    <SolidColorBrush x:Key="IconBrush" Color="#2B2B33" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="WindowBg" Color="#1C1C20" />
@@ -43,8 +44,16 @@
                     <SolidColorBrush x:Key="GaugeWarn" Color="#F0883E" />
                     <SolidColorBrush x:Key="GaugeBad" Color="#F85149" />
                     <SolidColorBrush x:Key="GaugeOutline" Color="#8A8A95" />
+                    <SolidColorBrush x:Key="IconBrush" Color="#E6E6EB" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
+            <!-- Media icons, 16 x 16 -->
+            <StreamGeometry x:Key="IconPrevious">M2,2 H4.5 V14 H2 Z M14,2 L5.5,8 L14,14 Z</StreamGeometry>
+            <StreamGeometry x:Key="IconNext">M11.5,2 H14 V14 H11.5 Z M2,2 L10.5,8 L2,14 Z</StreamGeometry>
+            <StreamGeometry x:Key="IconPlay">M4,1.5 L14.5,8 L4,14.5 Z</StreamGeometry>
+            <StreamGeometry x:Key="IconPause">M3,2 H6.5 V14 H3 Z M9.5,2 H13 V14 H9.5 Z</StreamGeometry>
+            <StreamGeometry x:Key="IconNote">M6,3 L15,1 V11.5 A2.5,2 0 1 1 13,9.6 V4.6 L8,5.7 V13.5 A2.5,2 0 1 1 6,11.6 Z</StreamGeometry>
+            <StreamGeometry x:Key="IconClose">M3.5,2 L8,6.5 L12.5,2 L14,3.5 L9.5,8 L14,12.5 L12.5,14 L8,9.5 L3.5,14 L2,12.5 L6.5,8 L2,3.5 Z</StreamGeometry>
         </ResourceDictionary>
     </Application.Resources>
 
@@ -196,6 +205,51 @@
         </Style>
         <Style Selector="TextBlock.sensor.bad">
             <Setter Property="Foreground" Value="{DynamicResource GaugeBad}" />
+        </Style>
+
+        <!-- Now playing: media buttons, cover, progress -->
+        <Style Selector="Button.media">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="6" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+        <Style Selector="Button.media:disabled">
+            <Setter Property="Opacity" Value="0.35" />
+        </Style>
+        <Style Selector="Button.media:disabled /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.media Path">
+            <Setter Property="Fill" Value="{DynamicResource IconBrush}" />
+            <Setter Property="Width" Value="14" />
+            <Setter Property="Height" Value="14" />
+            <Setter Property="Stretch" Value="Uniform" />
+        </Style>
+        <Style Selector="Button.media.big Path">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+        </Style>
+        <Style Selector="Border.cover">
+            <Setter Property="Background" Value="{DynamicResource CardBg}" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="ClipToBounds" Value="True" />
+        </Style>
+        <Style Selector="Border.cover Path">
+            <Setter Property="Fill" Value="{DynamicResource GaugeOutline}" />
+            <Setter Property="Stretch" Value="Uniform" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="ProgressBar.track">
+            <Setter Property="MinHeight" Value="3" />
+            <Setter Property="Height" Value="3" />
+            <Setter Property="Minimum" Value="0" />
+            <Setter Property="Maximum" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource GaugeOk}" />
+            <Setter Property="Background" Value="{DynamicResource CardBorder}" />
         </Style>
 
         <Style Selector="Border.avatar">

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System.Globalization;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Oriel.Core.Config;
@@ -14,7 +15,7 @@ public sealed record SensorItem(string Label, string RawName, string Value, Gaug
     public bool IsBad => Level == GaugeLevel.Bad;
 }
 
-/// <summary>The phone bar: connection, health, wake, IP hint.</summary>
+/// <summary>The phone bar: connection, health, now playing, wake, IP hint. The mini player shows the same now playing.</summary>
 public sealed partial class DeviceViewModel(MainViewModel main) : ViewModelBase
 {
     private string? _currentIp;
@@ -65,6 +66,38 @@ public sealed partial class DeviceViewModel(MainViewModel main) : ViewModelBase
 
     [ObservableProperty] public partial string? IpHint { get; set; }
 
+    // Now playing: the tile in the phone bar and the mini player window.
+    private NowPlaying? _nowPlaying;
+    private byte[]? _artBytes;
+    [ObservableProperty] public partial bool HasMedia { get; set; }
+    [ObservableProperty] public partial string MediaTitle { get; set; } = "Nothing playing";
+    [ObservableProperty] public partial string? MediaSubtitle { get; set; }
+    /// <summary>"artist · album · app": the phone bar strip's second line (the app is trimmed first).</summary>
+    [ObservableProperty] public partial string? MediaDetailLine { get; set; }
+    [ObservableProperty] public partial string? MediaTooltip { get; set; }
+    /// <summary>The strip's text spans the progress bar's column when there is no bar.</summary>
+    [ObservableProperty] public partial int MediaTextSpan { get; set; } = 2;
+    [ObservableProperty] public partial string? MediaApp { get; set; }
+    [ObservableProperty] public partial string? MediaTime { get; set; }
+    [ObservableProperty] public partial double MediaProgress { get; set; }
+    [ObservableProperty] public partial bool HasDuration { get; set; }
+    [ObservableProperty] public partial bool IsMediaPlaying { get; set; }
+    [ObservableProperty] public partial bool CanPlayPause { get; set; }
+    [ObservableProperty] public partial bool CanSkipNext { get; set; }
+    [ObservableProperty] public partial bool CanSkipPrevious { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasArt))]
+    public partial Bitmap? MediaArt { get; set; }
+    public bool HasArt => MediaArt is not null;
+    /// <summary>Connected and the helper isn't on the phone: offer to install it.</summary>
+    [ObservableProperty] public partial bool CanInstallMediaHelper { get; set; }
+    [ObservableProperty] public partial bool IsMediaHelperInstalled { get; set; }
+    [ObservableProperty] public partial bool IsMediaHelperBusy { get; set; }
+    [ObservableProperty] public partial bool IsMiniPlayerOpen { get; set; }
+    [ObservableProperty] public partial bool MiniPlayerOnTop { get; set; } = true;
+
+    partial void OnMiniPlayerOnTopChanged(bool value) => main.SaveMiniPlayerOnTop(value);
+
     internal void Update(ConnectionMonitor? monitor, OrielConfig config, bool windowsOpen)
     {
         var device = config.Device;
@@ -102,6 +135,106 @@ public sealed partial class DeviceViewModel(MainViewModel main) : ViewModelBase
             : null;
 
         UpdateHealth(IsConnected ? monitor!.Health : null, windowsOpen);
+        UpdateMedia(IsConnected ? monitor!.NowPlaying : null, config);
+        CanInstallMediaHelper = IsConnected && monitor!.MediaHelperState == MediaHelperState.NotInstalled;
+        IsMediaHelperInstalled = IsConnected && monitor!.MediaHelperState == MediaHelperState.Installed;
+    }
+
+    private void UpdateMedia(NowPlaying? now, OrielConfig config)
+    {
+        _nowPlaying = now;
+        HasMedia = now is not null;
+        IsMediaPlaying = now?.Session.IsPlaying ?? false;
+        CanPlayPause = now?.Session.CanPlayPause ?? false;
+        CanSkipNext = now?.Session.CanSkipNext ?? false;
+        CanSkipPrevious = now?.Session.CanSkipPrevious ?? false;
+        MediaTitle = now?.Title ?? "Nothing playing";
+        MediaSubtitle = now is null ? null : string.Join(" · ", new[] { now.Artist, now.Album }.Where(s => !string.IsNullOrEmpty(s)));
+        MediaApp = now is null ? null : AppName(now.Session.Package, config);
+        MediaDetailLine = string.Join(" · ", new[] { MediaSubtitle, MediaApp }.Where(s => !string.IsNullOrEmpty(s)));
+        MediaTooltip = now is null ? null : string.Join("\n", new[] { MediaTitle, MediaSubtitle, MediaApp }.Where(s => !string.IsNullOrEmpty(s)));
+        HasDuration = now?.Duration is { TotalMilliseconds: > 0 };
+        MediaTextSpan = HasDuration ? 1 : 2;
+
+        var art = now?.Art;
+        if (!ReferenceEquals(art, _artBytes))
+        {
+            _artBytes = art;
+            var old = MediaArt;
+            MediaArt = art is null ? null : LoadBitmap(art);
+            old?.Dispose();
+        }
+        Tick();
+    }
+
+    /// <summary>Every second: the playback position moves on between polls.</summary>
+    internal void Tick()
+    {
+        if (_nowPlaying is not { } now)
+        {
+            MediaTime = null;
+            MediaProgress = 0;
+            return;
+        }
+        var position = now.PositionAt(DateTimeOffset.Now);
+        if (now.Duration is { TotalMilliseconds: > 0 } duration)
+        {
+            if (position > duration) position = duration;
+            MediaTime = $"{Clock(position)} / {Clock(duration)}";
+            MediaProgress = position / duration;
+        }
+        else
+        {
+            MediaTime = Clock(position);
+            MediaProgress = 0;
+        }
+    }
+
+    private static string Clock(TimeSpan t) =>
+        t.ToString(t.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss", CultureInfo.InvariantCulture);
+
+    private static Bitmap? LoadBitmap(byte[] jpeg)
+    {
+        try
+        {
+            using var stream = new MemoryStream(jpeg);
+            return new Bitmap(stream);
+        }
+        catch (Exception)
+        {
+            return null;   // a cover Avalonia can't decode: show the note instead
+        }
+    }
+
+    private static readonly Dictionary<string, string> KnownPlayers = new(StringComparer.Ordinal)
+    {
+        ["com.apple.android.music"] = "Apple Music",
+        ["com.google.android.apps.youtube.music"] = "YouTube Music",
+        ["com.google.android.youtube"] = "YouTube",
+        ["com.spotify.music"] = "Spotify",
+        ["com.sec.android.app.music"] = "Samsung Music",
+        ["deezer.android.app"] = "Deezer",
+        ["com.amazon.mp3"] = "Amazon Music",
+        ["com.aspiro.tidal"] = "TIDAL",
+        ["com.soundcloud.android"] = "SoundCloud",
+        ["au.com.shiftyjelly.pocketcasts"] = "Pocket Casts",
+        ["com.google.android.apps.podcasts"] = "Google Podcasts",
+        ["fm.castbox.audiobook.radio.podcast"] = "Castbox",
+        ["com.audible.application"] = "Audible",
+        ["org.videolan.vlc"] = "VLC",
+        ["com.netflix.mediaclient"] = "Netflix",
+        ["com.brave.browser"] = "Brave",
+        ["com.android.chrome"] = "Chrome",
+        ["org.mozilla.firefox"] = "Firefox",
+    };
+
+    /// <summary>A known player's name, else the name of an app profile for the package, else the package's last part.</summary>
+    private static string AppName(string package, OrielConfig config)
+    {
+        if (KnownPlayers.TryGetValue(package, out var known)) return known;
+        if (config.Apps.FirstOrDefault(a => a.Package == package) is { } profile) return profile.DisplayName;
+        var last = package.Split('.')[^1];
+        return last.Length > 0 ? char.ToUpperInvariant(last[0]) + last[1..] : package;
     }
 
     private void UpdateHealth(PhoneHealth? h, bool windowsOpen)
@@ -172,6 +305,62 @@ public sealed partial class DeviceViewModel(MainViewModel main) : ViewModelBase
     /// <summary>Set up phone (first run) / Pair again (when it stays unreachable, e.g. pairing revoked).</summary>
     [RelayCommand]
     private void SetUp() => main.SetUpPhone();
+
+    [RelayCommand]
+    private Task PlayPause() => SendMediaKey(IsMediaPlaying ? MediaKey.Pause : MediaKey.Play);
+
+    [RelayCommand]
+    private Task Next() => SendMediaKey(MediaKey.Next);
+
+    [RelayCommand]
+    private Task Previous() => SendMediaKey(MediaKey.Previous);
+
+    private async Task SendMediaKey(MediaKey key)
+    {
+        if (main.Monitor is not { } monitor) return;
+        try
+        {
+            await monitor.SendMediaKeyAsync(key);
+        }
+        catch (Exception e)
+        {
+            main.Log.Info($"Could not send {key} to the phone: {e.Message}");
+        }
+    }
+
+    /// <summary>The person's OK to push the helper: nothing goes to the phone before this.</summary>
+    [RelayCommand]
+    private Task InstallMediaHelper() => RunMediaHelper(m => m.InstallMediaHelperAsync(), "install");
+
+    [RelayCommand]
+    private Task RemoveMediaHelper() => RunMediaHelper(m => m.RemoveMediaHelperAsync(), "remove");
+
+    private async Task RunMediaHelper(Func<ConnectionMonitor, Task> action, string verb)
+    {
+        if (main.Monitor is not { } monitor || IsMediaHelperBusy) return;
+        IsMediaHelperBusy = true;
+        try
+        {
+            await action(monitor);
+        }
+        catch (Exception e)
+        {
+            main.Log.Info($"Could not {verb} the media helper: {e.Message}");
+        }
+        finally
+        {
+            IsMediaHelperBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleMiniPlayer() => main.ToggleMiniPlayer();
+
+    [RelayCommand]
+    private void ToggleMiniPlayerOnTop() => MiniPlayerOnTop = !MiniPlayerOnTop;
+
+    [RelayCommand]
+    private void ShowMainWindow() => main.ShowMainWindow();
 
     [RelayCommand]
     private void SaveIp()

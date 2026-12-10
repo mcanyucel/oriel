@@ -37,7 +37,7 @@
 
             <!-- Phone -->
             <Border Grid.Row="1" Classes="card" DataContext="{Binding Device}" x:DataType="vm:DeviceViewModel">
-                <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto">
+                <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
                     <Ellipse Classes="dot" Margin="2,0,14,0" VerticalAlignment="Center"
                              Classes.ok="{Binding IsConnected}"
                              Classes.busy="{Binding IsConnecting}"
@@ -68,7 +68,7 @@
 
                     <!-- Health -->
                     <WrapPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,14,0,0"
-                               IsVisible="{Binding HasHealth}" ItemSpacing="12" LineSpacing="12">
+                               IsVisible="{Binding IsConnected}" ItemSpacing="12" LineSpacing="12">
 
                         <!-- Temperatures: thermometer colored by the hottest sensor -->
                         <Border Classes="tile" IsVisible="{Binding HasTemps}">
@@ -141,8 +141,76 @@
                         </Border>
                     </WrapPanel>
 
+                    <!-- Now playing: a slim two-line strip under the tiles. The helper adds the cover and the progress bar. -->
+                    <Border Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,14,0,0" Padding="0,10,0,0"
+                            BorderBrush="{DynamicResource CardBorder}" BorderThickness="0,1,0,0"
+                            IsVisible="{Binding IsConnected}">
+                        <!-- The text and the progress bar share the room, 3:1 (the bar at most 140 px); the rest keeps its size. -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="3*" />
+                                <ColumnDefinition Width="*" MinWidth="0" MaxWidth="140" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border Classes="cover" Width="42" Height="42" CornerRadius="5" VerticalAlignment="Center">
+                                <Panel>
+                                    <Path Data="{StaticResource IconNote}" Width="18" Height="18" IsVisible="{Binding !HasArt}" />
+                                    <Image Source="{Binding MediaArt}" Stretch="UniformToFill" IsVisible="{Binding HasArt}" />
+                                </Panel>
+                            </Border>
+                            <!-- Without a track length there's no bar: the text takes its column too. -->
+                            <StackPanel Grid.Column="1" Grid.ColumnSpan="{Binding MediaTextSpan}" Margin="11,0,14,0" VerticalAlignment="Center"
+                                        Spacing="1" Background="Transparent" ToolTip.Tip="{Binding MediaTooltip}">
+                                <TextBlock Text="{Binding MediaTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Classes="muted" FontSize="12" Text="{Binding MediaDetailLine}" TextTrimming="CharacterEllipsis"
+                                           IsVisible="{Binding MediaDetailLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            </StackPanel>
+                            <ProgressBar Grid.Column="2" Classes="track" MinWidth="0" Value="{Binding MediaProgress}" VerticalAlignment="Center"
+                                         Margin="0,0,8,0" IsVisible="{Binding HasDuration}" />
+                            <TextBlock Grid.Column="3" Classes="muted" FontSize="12" Text="{Binding MediaTime}" VerticalAlignment="Center"
+                                       FontFeatures="tnum" Margin="0,0,8,0" IsVisible="{Binding HasMedia}" />
+                            <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Classes="media" Command="{Binding PreviousCommand}" IsEnabled="{Binding CanSkipPrevious}" ToolTip.Tip="Previous">
+                                    <Path Data="{StaticResource IconPrevious}" Width="12" Height="12" />
+                                </Button>
+                                <Button Classes="media" Command="{Binding PlayPauseCommand}" IsEnabled="{Binding CanPlayPause}" ToolTip.Tip="Play / pause">
+                                    <Panel>
+                                        <Path Data="{StaticResource IconPause}" IsVisible="{Binding IsMediaPlaying}" />
+                                        <Path Data="{StaticResource IconPlay}" IsVisible="{Binding !IsMediaPlaying}" />
+                                    </Panel>
+                                </Button>
+                                <Button Classes="media" Command="{Binding NextCommand}" IsEnabled="{Binding CanSkipNext}" ToolTip.Tip="Next">
+                                    <Path Data="{StaticResource IconNext}" Width="12" Height="12" />
+                                </Button>
+                            </StackPanel>
+                            <Button Grid.Column="5" Classes="link" Margin="6,0,0,0" Content="Mini player" Command="{Binding ToggleMiniPlayerCommand}"
+                                    VerticalAlignment="Center"
+                                    ToolTip.Tip="A small always-on-top window with the track and media buttons." />
+                            <Button Grid.Column="6" Classes="link" VerticalAlignment="Center" Content="Install media helper" Command="{Binding InstallMediaHelperCommand}"
+                                        IsVisible="{Binding CanInstallMediaHelper}" IsEnabled="{Binding !IsMediaHelperBusy}"
+                                    ToolTip.Tip="Installs the media helper on the phone, for album covers and track length. It copies a 10 KB file to /data/local/tmp/oriel-media.dex that reads them from the music app's media session, like the phone's own media controls do. Nothing is installed as an app, nothing goes online, and you can remove it again from the ⋯ menu here." />
+                            <Button Grid.Column="7" Classes="link" Content="⋯" FontSize="14" Padding="6,0" VerticalAlignment="Center"
+                                    ToolTip.Tip="More">
+                                <Button.Flyout>
+                                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                        <MenuItem Header="Mini player always on top" ToggleType="CheckBox"
+                                                  IsChecked="{Binding MiniPlayerOnTop, Mode=OneWay}" Command="{Binding ToggleMiniPlayerOnTopCommand}" />
+                                        <MenuItem Header="Remove media helper from phone" Command="{Binding RemoveMediaHelperCommand}"
+                                                  IsVisible="{Binding IsMediaHelperInstalled}" IsEnabled="{Binding !IsMediaHelperBusy}"
+                                                  ToolTip.Tip="Deletes /data/local/tmp/oriel-media.dex. Track info and media buttons keep working, without covers." />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                            </Button>
+                        </Grid>
+                    </Border>
+
                     <!-- Asleep: windows are black until the phone wakes -->
-                    <Border Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Classes="banner" Margin="0,12,0,0"
+                    <Border Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Classes="banner" Margin="0,12,0,0"
                             IsVisible="{Binding IsAsleep}">
                         <Grid ColumnDefinitions="*,Auto">
                             <TextBlock VerticalAlignment="Center" TextWrapping="Wrap"
@@ -152,7 +220,7 @@
                     </Border>
 
                     <!-- Errors, setup help, IP hint -->
-                    <StackPanel Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Spacing="8">
+                    <StackPanel Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Spacing="8">
                         <SelectableTextBlock Classes="muted" Margin="0,10,0,0" TextWrapping="Wrap" FontSize="13"
                                              Text="{Binding ErrorText}"
                                              IsVisible="{Binding ErrorText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

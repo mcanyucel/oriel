@@ -51,9 +51,11 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
         RebuildProfiles();
         RefreshDevice();
+        Device.MiniPlayerOnTop = Config.MiniPlayer?.EffectiveAlwaysOnTop ?? true;
         _clock = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) =>
         {
             foreach (var s in Sessions) s.Refresh();
+            Device.Tick();
         });
         _clock.Start();
     }
@@ -94,6 +96,12 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
     /// <summary>Raised once the window may really close (after the quit confirmation).</summary>
     public event Action? QuitReady;
+
+    /// <summary>The window opens or closes the mini player (a view's job, not the view model's).</summary>
+    public event Action? MiniPlayerToggleRequested;
+
+    /// <summary>"Open Oriel" from the mini player: the main window comes forward.</summary>
+    public event Action? ShowRequested;
 
     internal OrielConfig Config => _store?.Config ?? EmptyConfig;
     internal ConnectionMonitor? Monitor => _monitor;
@@ -340,6 +348,31 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         Config.Device.Ip = ip;
         if (TrySaveConfig()) Log.Info($"Saved phone IP {ip}");
         RefreshDevice();
+    }
+
+    // ------------------------------------------------------------ mini player
+
+    internal void ToggleMiniPlayer() => MiniPlayerToggleRequested?.Invoke();
+
+    internal MiniPlayerConfig? MiniPlayerConfig => Config.MiniPlayer;
+
+    internal void ShowMainWindow() => ShowRequested?.Invoke();
+
+    internal void SaveMiniPlayerPlacement(int x, int y)
+    {
+        if (_store is null || Config.MiniPlayer is { X: var ox, Y: var oy } && ox == x && oy == y) return;
+        Config.MiniPlayer ??= new MiniPlayerConfig();
+        Config.MiniPlayer.X = x;
+        Config.MiniPlayer.Y = y;
+        TrySaveConfig();
+    }
+
+    internal void SaveMiniPlayerOnTop(bool onTop)
+    {
+        if (_store is null || (Config.MiniPlayer?.EffectiveAlwaysOnTop ?? true) == onTop) return;
+        Config.MiniPlayer ??= new MiniPlayerConfig();
+        Config.MiniPlayer.AlwaysOnTop = onTop;
+        TrySaveConfig();
     }
 
     // ------------------------------------------------------------ misc

@@ -1,0 +1,67 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Oriel.App.ViewModels"
+        x:Class="Oriel.App.Views.MiniPlayerWindow"
+        x:DataType="vm:DeviceViewModel"
+        Icon="/Assets/oriel.ico"
+        Title="Now playing · Oriel"
+        Width="300" Height="64" CanResize="False"
+        WindowDecorations="None" Topmost="{Binding MiniPlayerOnTop}" ShowInTaskbar="False"
+        WindowStartupLocation="Manual"
+        Background="{DynamicResource CardBg}">
+
+    <!-- Drag anywhere to move; the × shows on hover; right-click for the menu. -->
+    <Border x:Name="Root" BorderBrush="{DynamicResource CardBorder}" BorderThickness="1" Padding="6"
+            Background="Transparent" PointerPressed="OnPointerPressed">
+        <Border.ContextMenu>
+            <ContextMenu>
+                <MenuItem Header="Always on top" ToggleType="CheckBox"
+                          IsChecked="{Binding MiniPlayerOnTop, Mode=OneWay}" Command="{Binding ToggleMiniPlayerOnTopCommand}" />
+                <MenuItem Header="Open Oriel" Command="{Binding ShowMainWindowCommand}" />
+                <Separator />
+                <MenuItem Header="Close" Command="{Binding ToggleMiniPlayerCommand}" />
+            </ContextMenu>
+        </Border.ContextMenu>
+        <Grid ColumnDefinitions="Auto,*,Auto">
+            <Border Classes="cover" Width="50" Height="50" CornerRadius="4" VerticalAlignment="Center">
+                <Panel>
+                    <Path Data="{StaticResource IconNote}" Width="20" Height="20" IsVisible="{Binding !HasArt}" />
+                    <Image Source="{Binding MediaArt}" Stretch="UniformToFill" IsVisible="{Binding HasArt}" />
+                </Panel>
+            </Border>
+
+            <StackPanel Grid.Column="1" Margin="9,0,4,0" VerticalAlignment="Center" Spacing="0">
+                <TextBlock Text="{Binding MediaTitle}" FontWeight="SemiBold" FontSize="12.5" TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding MediaTitle}" />
+                <TextBlock Classes="muted" FontSize="11" Text="{Binding MediaSubtitle}" TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding MediaSubtitle}"
+                           IsVisible="{Binding MediaSubtitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Classes="muted" FontSize="10" Text="{Binding MediaTime}" Margin="0,1,0,0"
+                           IsVisible="{Binding HasMedia}" />
+                <ProgressBar Classes="track" Value="{Binding MediaProgress}" Height="2" MinHeight="2" Margin="0,3,0,0"
+                             IsVisible="{Binding HasDuration}" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Classes="media" Padding="5" Command="{Binding PreviousCommand}" IsEnabled="{Binding CanSkipPrevious}" ToolTip.Tip="Previous">
+                    <Path Data="{StaticResource IconPrevious}" Width="12" Height="12" />
+                </Button>
+                <Button Classes="media" Padding="5" Command="{Binding PlayPauseCommand}" IsEnabled="{Binding CanPlayPause}" ToolTip.Tip="Play / pause">
+                    <Panel>
+                        <Path Data="{StaticResource IconPause}" Width="16" Height="16" IsVisible="{Binding IsMediaPlaying}" />
+                        <Path Data="{StaticResource IconPlay}" Width="16" Height="16" IsVisible="{Binding !IsMediaPlaying}" />
+                    </Panel>
+                </Button>
+                <Button Classes="media" Padding="5" Command="{Binding NextCommand}" IsEnabled="{Binding CanSkipNext}" ToolTip.Tip="Next">
+                    <Path Data="{StaticResource IconNext}" Width="12" Height="12" />
+                </Button>
+            </StackPanel>
+
+            <Button x:Name="CloseButton" Grid.Column="2" Classes="media" Padding="3" Margin="0,-5,-5,0"
+                    HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="False"
+                    Command="{Binding ToggleMiniPlayerCommand}" ToolTip.Tip="Close the mini player">
+                <Path Data="{StaticResource IconClose}" Width="7" Height="7" />
+            </Button>
+        </Grid>
+    </Border>
+</Window>

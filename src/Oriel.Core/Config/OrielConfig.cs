@@ -15,6 +15,7 @@ public sealed class OrielConfig
     public DeviceConfig Device { get; set; } = new();
     public AppSettings Defaults { get; set; } = new();
     public List<AppProfile> Apps { get; set; } = [];
+    public MiniPlayerConfig? MiniPlayer { get; set; }
 
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 
@@ -77,6 +78,18 @@ public sealed class AppProfile : AppSettings
     public WindowPlacement? Window { get; set; }
 
     [JsonIgnore] public string DisplayName => string.IsNullOrWhiteSpace(Name) ? Id : Name;
+}
+
+/// <summary>The mini player window: where it was last left, and whether it stays on top (default: yes).</summary>
+public sealed class MiniPlayerConfig
+{
+    public int? X { get; set; }
+    public int? Y { get; set; }
+    public bool? AlwaysOnTop { get; set; }
+
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
+
+    [JsonIgnore] public bool EffectiveAlwaysOnTop => AlwaysOnTop ?? true;
 }
 
 public sealed class WindowPlacement

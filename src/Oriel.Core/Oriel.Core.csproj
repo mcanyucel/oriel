@@ -11,4 +11,9 @@
     <InternalsVisibleTo Include="Oriel.Core.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The phone-side media helper, built by phone-helper/build.ps1 and committed: building Oriel needs no Android SDK. -->
+    <EmbeddedResource Include="Phone\oriel-media.dex" LogicalName="oriel-media.dex" />
+  </ItemGroup>
+
 </Project>

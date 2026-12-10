@@ -10,6 +10,7 @@ namespace Oriel.App.Views;
 public partial class MainWindow : Window
 {
     private bool _quitConfirmed;
+    private MiniPlayerWindow? _miniPlayer;
 
     public MainWindow() => InitializeComponent();
 
@@ -34,6 +35,30 @@ public partial class MainWindow : Window
             Close();
         };
         vm.PropertyChanged += OnVmPropertyChanged;
+        vm.MiniPlayerToggleRequested += ToggleMiniPlayer;
+        vm.ShowRequested += BringToFront;
+    }
+
+    private void ToggleMiniPlayer()
+    {
+        if (Vm is not { } vm) return;
+        if (_miniPlayer is { } open)
+        {
+            open.Close();
+            return;
+        }
+
+        var mini = new MiniPlayerWindow { DataContext = vm.Device };
+        mini.PlaceAt(vm.MiniPlayerConfig?.X, vm.MiniPlayerConfig?.Y);
+        mini.Closing += (_, _) => vm.SaveMiniPlayerPlacement(mini.Position.X, mini.Position.Y);
+        mini.Closed += (_, _) =>
+        {
+            _miniPlayer = null;
+            vm.Device.IsMiniPlayerOpen = false;
+        };
+        _miniPlayer = mini;
+        vm.Device.IsMiniPlayerOpen = true;
+        mini.Show();
     }
 
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -47,6 +72,12 @@ public partial class MainWindow : Window
     {
         if (!_quitConfirmed && Vm is { } vm && !vm.ConfirmQuit()) e.Cancel = true;
         base.OnClosing(e);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _miniPlayer?.Close();
+        base.OnClosed(e);
     }
 
     // Clicking outside closes the app list, but never the editor (it would lose unsaved changes).
