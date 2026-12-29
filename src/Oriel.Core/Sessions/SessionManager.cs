@@ -107,7 +107,12 @@ public sealed partial class SessionManager(
 
                 serial = connection.Serial;
                 await adb.WakeAsync(serial, ct).ConfigureAwait(false);   // virtual displays stay black while the phone sleeps
-                var args = ScrcpyArgs.Build(app, EffectiveSettings.Resolve(app, cfg.Defaults), serial);
+                IReadOnlyList<string> args = ScrcpyArgs.Build(app, EffectiveSettings.Resolve(app, cfg.Defaults), serial);
+                if (ScrcpyPorts.FindArgument() is { } port)
+                {
+                    log.Info("scrcpy's default ports are blocked (WSL can reserve them); using others");
+                    args = [port, .. args];   // first, so a --port in extraArgs still wins
+                }
                 log.Info($"Launching '{app.Id}': scrcpy {string.Join(' ', args)}");
 
                 var started = DateTimeOffset.Now;
