@@ -45,7 +45,8 @@ WizardImageFileDynamicDark=wizard-panel-164.png,wizard-panel-328.png
 Compression=lzma2/ultra64
 SolidCompression=yes
 ; Upgrading or uninstalling while Oriel runs: ask to close it first. The app holds this mutex
-; (SingleInstance.MutexName); the uninstaller only checks the mutex, not files in use.
+; (SingleInstance.MutexName); the uninstaller only checks the mutex, not files in use. An update runs Setup silently,
+; where that question would cancel it, so Oriel lets go of the mutex first (SingleInstance.Release).
 AppMutex=Oriel.Running
 CloseApplications=yes
 RestartApplications=no
@@ -70,7 +71,8 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 ; Shown on the last page only when scrcpy is missing. The console window stays open if winget fails.
 Filename: "{cmd}"; Parameters: "/c winget install --id Genymobile.scrcpy --exact --accept-source-agreements --accept-package-agreements || pause"; \
   Description: "Install scrcpy with winget (Oriel needs it)"; Flags: postinstall waituntilterminated skipifsilent; Check: NeedsScrcpy
-Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: postinstall nowait skipifsilent
+; No skipifsilent: a silent install is Oriel updating itself, and Oriel has to open again afterwards.
+Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: postinstall nowait
 
 [Code]
 // Same places the app looks (ToolLocator) apart from a path in the config, which a fresh install doesn't have.

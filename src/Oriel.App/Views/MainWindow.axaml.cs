@@ -3,6 +3,7 @@ using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Bridgewiz.AppUpdate.Avalonia;
 using Oriel.App.ViewModels;
 
 namespace Oriel.App.Views;
@@ -37,6 +38,53 @@ public partial class MainWindow : Window
         vm.PropertyChanged += OnVmPropertyChanged;
         vm.MiniPlayerToggleRequested += ToggleMiniPlayer;
         vm.ShowRequested += BringToFront;
+        vm.StartupUpdateCheckRequested += () => _ = UpdateAsync(vm, prompt => prompt.CheckOnStartupAsync(this), onStartup: true);
+        vm.UpdateFound += update => _ = UpdateAsync(vm, prompt => prompt.OfferAsync(this, update), onStartup: false);
+    }
+
+    protected override void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        Vm?.OnOpened();
+    }
+
+    /// <summary>
+    /// Runs an update flow, and closes Oriel when it has started the installer (which opens Oriel again). Whatever goes
+    /// wrong is logged: an update must never keep Oriel from being used.
+    /// </summary>
+    private async Task UpdateAsync(MainViewModel vm, Func<UpdatePrompt, Task<bool>> flow, bool onStartup)
+    {
+#if DEBUG
+        // Development builds don't keep offering the released version; About > Check now still works.
+        if (onStartup) return;
+#endif
+        var installing = false;
+        try
+        {
+            installing = await flow(new UpdatePrompt(vm.UpdateClient, vm)
+            {
+                BeforeInstall = async () =>
+                {
+                    if (!await vm.ConfirmUpdateAsync()) return false;
+                    Program.Instance?.Release();
+                    return true;
+                },
+                StartupCheckFailed = e => vm.Log.Info($"Update check failed: {e.Message}"),
+            });
+        }
+        catch (Exception e)
+        {
+            vm.Log.Info($"Update failed: {e.Message}");
+        }
+
+        if (!installing)
+        {
+            Program.Instance?.Hold();
+            return;
+        }
+        vm.Log.Info("Closing to install an update");
+        _quitConfirmed = true;
+        Close();
     }
 
     private void ToggleMiniPlayer()

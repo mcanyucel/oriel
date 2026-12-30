@@ -19,6 +19,9 @@
         <DataTemplate DataType="vm:PairPhoneViewModel">
             <v:PairPhoneView />
         </DataTemplate>
+        <DataTemplate DataType="vm:AboutViewModel">
+            <v:AboutView />
+        </DataTemplate>
     </Window.DataTemplates>
 
     <Panel>
@@ -351,8 +354,11 @@
                                    IsVisible="{Binding ToolsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     </Grid>
                 </StackPanel>
-                <Button Grid.Column="1" Classes="link" VerticalAlignment="Bottom" Content="Open config folder"
-                        Command="{Binding OpenConfigFolderCommand}" ToolTip.Tip="{Binding ConfigPath}" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
+                    <Button Classes="link" Content="Open config folder"
+                            Command="{Binding OpenConfigFolderCommand}" ToolTip.Tip="{Binding ConfigPath}" />
+                    <Button Classes="link" Content="About" Command="{Binding ShowAboutCommand}" />
+                </StackPanel>
             </Grid>
         </Grid>
 
@@ -362,6 +368,15 @@
             <Border Classes="card" HorizontalAlignment="Right" Width="480" Margin="0" Padding="0"
                     CornerRadius="10,0,0,10" BoxShadow="0 4 24 0 #40000000">
                 <ContentControl Content="{Binding Panel}" />
+            </Border>
+        </Panel>
+
+        <!-- About; opens by itself on the first run -->
+        <Panel IsVisible="{Binding HasAbout}">
+            <Border Background="{DynamicResource Scrim}" />
+            <Border Classes="card" HorizontalAlignment="Center" VerticalAlignment="Center" Width="460" Padding="22"
+                    BoxShadow="0 4 24 0 #40000000">
+                <ContentControl Content="{Binding About}" />
             </Border>
         </Panel>
 

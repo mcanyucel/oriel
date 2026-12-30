@@ -101,6 +101,20 @@ public class ConfigTests
     public void Display_spec_rejects_garbage(string text) => Assert.Null(DisplaySpec.TryParse(text));
 
     [Fact]
+    public void Update_checks_are_undecided_until_the_user_chooses()
+    {
+        var cfg = ConfigStore.Parse(ScriptsConfig);
+        Assert.Null(cfg.CheckForUpdates);
+        Assert.DoesNotContain("checkForUpdates", ConfigStore.Serialize(cfg));
+
+        cfg.CheckForUpdates = false;   // "no" is an answer too, and must not turn back into "not asked"
+        cfg.SkippedVersion = "0.3.0";
+        var again = ConfigStore.Parse(ConfigStore.Serialize(cfg));
+        Assert.False(again.CheckForUpdates);
+        Assert.Equal("0.3.0", again.SkippedVersion);
+    }
+
+    [Fact]
     public void Finds_the_scripts_config_by_walking_up()
     {
         var root = Directory.CreateTempSubdirectory("oriel-test-");

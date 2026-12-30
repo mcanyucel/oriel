@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System.Collections.ObjectModel;
-using System.Reflection;
 using Avalonia.Threading;
+using Bridgewiz.AppUpdate;
+using Bridgewiz.AppUpdate.Avalonia;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Oriel.Core;
@@ -13,7 +14,7 @@ using Oriel.Core.Sessions;
 
 namespace Oriel.App.ViewModels;
 
-public sealed partial class MainViewModel : ViewModelBase, IDisposable
+public sealed partial class MainViewModel : ViewModelBase, IUpdateSettings, IDisposable
 {
     private const int MaxLogLines = 300;
     private static readonly OrielConfig EmptyConfig = new();
@@ -73,9 +74,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty] public partial string? Notice { get; set; }
     [ObservableProperty] public partial string ToolsText { get; set; } = "";
 
-    /// <summary>The build's full version: &lt;Version&gt; from the csproj, plus the git commit it was built from.</summary>
-    public string FullVersion { get; } =
-        typeof(MainViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
+    public string FullVersion => AppInfo.FullVersion;
 
     /// <summary>"Oriel 0.1.2", for the footer.</summary>
     public string VersionText => $"Oriel {FullVersion.Split('+')[0]}";
@@ -88,6 +87,11 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(HasPanel))]
     public partial ViewModelBase? Panel { get; set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAbout))]
+    public partial AboutViewModel? About { get; set; }
+
+    public bool HasAbout => About is not null;
     public bool HasPanel => Panel is not null;
     public bool CanUsePhone => _sessions is not null;
 
@@ -375,6 +379,86 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         TrySaveConfig();
     }
 
+    // ------------------------------------------------------------ updates and About
+
+    private UpdateClient? _updateClient;
+    private TaskCompletionSource<bool>? _updateQuit;
+
+    internal UpdateClient UpdateClient => _updateClient ??= CreateUpdateClient();
+
+    private UpdateClient CreateUpdateClient()
+    {
+        var options = AppInfo.UpdateOptions(Config.UpdateServer);
+        return new UpdateClient(UpdateClient.CreateHttpClient(options), options);
+    }
+
+    /// <summary>The user hasn't been asked about update checks yet (first run, or upgraded from a version without them).</summary>
+    private bool IsUpdateChoiceMissing => _store is not null && Config.CheckForUpdates is null;
+
+    /// <summary>The window runs the startup check: it owns the dialog that offers an update.</summary>
+    public event Action? StartupUpdateCheckRequested;
+
+    /// <summary>The user's own check found a newer version: the window offers it.</summary>
+    public event Action<UpdateInfo>? UpdateFound;
+
+    bool IUpdateSettings.CheckOnStartup => Config.CheckForUpdates == true;
+
+    string? IUpdateSettings.SkippedVersion
+    {
+        get => Config.SkippedVersion;
+        set => Config.SkippedVersion = value;
+    }
+
+    void IUpdateSettings.Save() => TrySaveConfig();
+
+    /// <summary>The window has opened: ask about update checks if that's still open, otherwise look for an update.</summary>
+    public void OnOpened()
+    {
+        if (IsUpdateChoiceMissing) About = new AboutViewModel(this, isFirstRun: true);
+        else StartupUpdateCheckRequested?.Invoke();
+    }
+
+    [RelayCommand]
+    private void ShowAbout() => About = new AboutViewModel(this, isFirstRun: false);
+
+    internal void CloseAbout(AboutViewModel about)
+    {
+        About = null;
+        if (_store is not null && Config.CheckForUpdates != about.CheckAutomatically)
+        {
+            Config.CheckForUpdates = about.CheckAutomatically;
+            TrySaveConfig();
+        }
+        if (about.IsFirstRun) StartupUpdateCheckRequested?.Invoke();
+    }
+
+    internal void OfferUpdate(UpdateInfo update)
+    {
+        // Closed while the check ran: the user moved on.
+        if (About is not { } about) return;
+        CloseAbout(about);
+        UpdateFound?.Invoke(update);
+    }
+
+    /// <summary>
+    /// Before an update installs: closes the app windows if the user agrees (the same question as when quitting).
+    /// False: they keep Oriel open, and the update waits.
+    /// </summary>
+    public async Task<bool> ConfirmUpdateAsync()
+    {
+        if (!HasActiveSessions) return true;
+        _updateQuit = new TaskCompletionSource<bool>();
+        IsQuitConfirmVisible = true;
+        try
+        {
+            return await _updateQuit.Task;
+        }
+        finally
+        {
+            _updateQuit = null;
+        }
+    }
+
     // ------------------------------------------------------------ misc
 
     [RelayCommand]
@@ -399,11 +483,16 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     {
         IsQuitConfirmVisible = false;
         if (_sessions is not null) await _sessions.StopAllAsync();
-        QuitReady?.Invoke();
+        if (_updateQuit is { } update) update.TrySetResult(true);
+        else QuitReady?.Invoke();
     }
 
     [RelayCommand]
-    private void CancelQuit() => IsQuitConfirmVisible = false;
+    private void CancelQuit()
+    {
+        IsQuitConfirmVisible = false;
+        _updateQuit?.TrySetResult(false);
+    }
 
     public void Dispose()
     {

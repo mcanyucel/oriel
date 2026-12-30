@@ -33,6 +33,11 @@ The version comes from `<Version>` in `src/Oriel.App/Oriel.App.csproj`. The icon
 `src/Oriel.App/Assets/oriel.svg`; `make-icon.ps1` next to it rebuilds the `.ico` and the installer images
 (needs Inkscape and ImageMagick).
 
+- **Updates** (optional): the first start opens **About** with a *Check for updates automatically* checkbox, and
+  nothing is checked before you close it. When a new version is out, Oriel shows what changed and offers to install
+  it, skip it or wait. A check sends Oriel's version and the processor type to the update server
+  ([app-update-server](https://github.com/mcanyucel/app-update-server)), nothing else. **About** in the footer
+  changes the setting and has **Check now**.
 - **Set up phone** (first run): enter the IP, port and code from the phone's *Wireless debugging > Pair device with
   pairing code* and Oriel pairs and connects; no `adb pair` / `adb connect` by hand. If the network hides the phone
   (no mDNS), it asks for the connection port too. **Pair again…** shows when the phone stays unreachable.

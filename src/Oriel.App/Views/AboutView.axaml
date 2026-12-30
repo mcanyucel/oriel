@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Oriel.App.ViewModels"
+             x:Class="Oriel.App.Views.AboutView"
+             x:DataType="vm:AboutViewModel">
+    <StackPanel Spacing="6">
+        <StackPanel Orientation="Horizontal" Spacing="14">
+            <Image Source="/Assets/oriel.ico" Width="56" Height="56" />
+            <StackPanel VerticalAlignment="Center" Spacing="2">
+                <TextBlock Classes="h1" Text="{Binding Title}" />
+                <TextBlock Classes="muted" Text="{Binding VersionText}" ToolTip.Tip="{Binding FullVersion}" />
+            </StackPanel>
+        </StackPanel>
+        <TextBlock TextWrapping="Wrap" Margin="0,8,0,0"
+                   Text="Opens the apps on your Android phone in their own PC windows, using scrcpy." />
+        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Copyright}" />
+        <StackPanel Orientation="Horizontal" Margin="-6,0,0,0">
+            <Button Classes="link" Content="Website" Command="{Binding OpenWebsiteCommand}" />
+            <Button Classes="link" Content="License" Command="{Binding OpenLicenseCommand}" />
+            <Button Classes="link" Content="Releases" Command="{Binding OpenReleasesCommand}" />
+        </StackPanel>
+
+        <TextBlock Classes="section" Text="UPDATES" />
+        <CheckBox Content="Check for updates automatically" IsChecked="{Binding CheckAutomatically}" />
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="Looks for a new version when Oriel starts, and asks before installing it. A check sends the version you have and your processor type to software.mustafacanyucel.com, nothing about you or your phone." />
+
+        <!-- Not on the first run: nothing goes online before the choice above is made. -->
+        <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,6,0,0" IsVisible="{Binding !IsFirstRun}">
+            <Button Content="Check now" Command="{Binding CheckNowCommand}" />
+            <TextBlock Classes="muted" Text="{Binding Status}" VerticalAlignment="Center" />
+        </StackPanel>
+        <StackPanel Spacing="2" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <SelectableTextBlock Classes="error" Text="{Binding Error}" />
+            <Button Classes="link" Margin="-6,0,0,0" Content="Download it from the releases page instead"
+                    Command="{Binding OpenReleasesCommand}" />
+        </StackPanel>
+
+        <Button Classes="accent" HorizontalAlignment="Right" Margin="0,12,0,0" MinWidth="90"
+                HorizontalContentAlignment="Center" IsCancel="True"
+                Content="{Binding CloseText}" Command="{Binding CloseCommand}" />
+    </StackPanel>
+</UserControl>

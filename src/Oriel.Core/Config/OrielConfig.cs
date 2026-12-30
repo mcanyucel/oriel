@@ -17,6 +17,13 @@ public sealed class OrielConfig
     public List<AppProfile> Apps { get; set; } = [];
     public MiniPlayerConfig? MiniPlayer { get; set; }
 
+    /// <summary>Look for a new version at startup. Null: not asked yet, so the app asks (the About screen) and doesn't check.</summary>
+    public bool? CheckForUpdates { get; set; }
+    /// <summary>The version the user chose to skip.</summary>
+    public string? SkippedVersion { get; set; }
+    /// <summary>Another update server, for testing a release.</summary>
+    public string? UpdateServer { get; set; }
+
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 
     public AppProfile? FindApp(string id) =>

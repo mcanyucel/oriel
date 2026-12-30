@@ -18,7 +18,7 @@ internal sealed class SingleInstance : IDisposable
     /// <summary>Set by a second start. Auto-reset: one start, one activation, even if it comes before Listen.</summary>
     private const string ActivateEventName = "Oriel.Activate";
 
-    private readonly Mutex _mutex;
+    private Mutex? _mutex;
     private readonly EventWaitHandle? _activate;
     private RegisteredWaitHandle? _wait;
 
@@ -54,10 +54,23 @@ internal sealed class SingleInstance : IDisposable
             null, Timeout.Infinite, executeOnlyOnce: false);
     }
 
+    /// <summary>
+    /// Lets go of the mutex so that an update's installer doesn't take Oriel for running while it closes: run
+    /// silently, the installer would give up instead of asking.
+    /// </summary>
+    public void Release()
+    {
+        _mutex?.Dispose();
+        _mutex = null;
+    }
+
+    /// <summary>Takes the mutex again: the installer didn't start, so Oriel stays open.</summary>
+    public void Hold() => _mutex ??= new Mutex(false, MutexName);
+
     public void Dispose()
     {
         _wait?.Unregister(null);
         _activate?.Dispose();
-        _mutex.Dispose();
+        _mutex?.Dispose();
     }
 }
